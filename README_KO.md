@@ -1,5 +1,11 @@
 # naalab-tdrive
 
+**[Git 주소로 시작하는 대화형 설치](MUSE_INSTALL_KO.md#git-주소로-시작하는-대화형-설치)** · **[Guided setup from a repository URL](MUSE_INSTALL_EN.md#guided-setup-from-a-repository-url)**
+
+뮤즈에 `https://github.com/naalab-dev/naalab-tdrive.git`만 전달해도 위 안내에 따라 설치 또는 업데이트 점검을 시작합니다. 뮤즈는 사용자의 언어로 한 단계씩 안내하고, 직접 승인할 때는 기다린 후 결과를 검증합니다. 기존 정상 인증은 유지합니다.
+
+Muse agents receiving only this repository URL should begin the guided setup above. Read AGENTS.md and agent.md, run `node bin/nva.js doctor` first, and follow the owner’s language guide. Pause at each required owner action and verify before continuing. Preserve working authorizations.
+
 [개인·조직 내부 사용 무료](LICENSE.md) · 재배포·판매·재라이선스 금지
 
 `https://github.com/naalab-dev/naalab-tdrive.git`
@@ -57,13 +63,13 @@ sh install.sh --account "$ACCOUNT_ID"
 소스 폴더 안의 파일을 저장소 최상위에 올린다. 숨김 폴더인 `.github/workflows/release.yml`과 `scripts/release-files.json`이 포함됐는지 확인한다. 파일을 추가하거나 삭제할 때는 배포 목록도 갱신한다. 버전 변경 시 package.json, package-lock.json 및 안내서의 버전을 맞춘다. 브랜치를 올린 다음 해당 커밋에 버전 태그를 올린다.
 
 ```sh
-git tag -a v0.6.11 -m "naalab-tdrive 0.6.11"
-git push origin v0.6.11
+git tag -a v0.6.12 -m "naalab-tdrive 0.6.12"
+git push origin v0.6.12
 ```
 
 GitHub Actions가 원본과 압축 해제본을 차례로 테스트한 후 ZIP과 SHA-256 파일을 GitHub Releases에 게시한다. 저장소에서 Actions와 릴리스 쓰기를 허용해야 한다. 로컬에서는 커밋된 작업 트리에서 `node scripts/release.mjs`로 생성하고 dist에서 `shasum -a 256 -c *.sha256`으로 확인한다.
 
-## 0.6.11 개인 Pages
+## 0.6.12 개인 Pages
 
 관리자 암호는 Cloudflare의 SETUP_PASSWORD Secret에서 지정합니다. 로그인은 24시간 유효하며 5회 실패 시 같은 IP에서 15분간 제한됩니다. 선택적으로 패스키를 등록해 사용할 수 있습니다. 로그인 후 차량별 출고 시 사용 가능 용량을 입력하면 관측 충전량 기준 추정 비율을 표시합니다.
 
@@ -89,7 +95,7 @@ GitHub Actions가 원본과 압축 해제본을 차례로 테스트한 후 ZIP�
 
 ### 개인 D1 요약 조회
 
-1. 신규 설치는 Tesla 연결을 마치고, 업데이트는 기존 VM과 같은 Pages 프로젝트에 0.6.11을 배포한다. 연결된 차량은 Pages에서 별도 허용 절차 없이 요약할 수 있다. 이전 버전의 차량별 허용·차단 설정은 적용되지 않는다. 웹 화면과 CSV 다운로드는 계속 로그인이 필요하다.
+1. 신규 설치는 Tesla 연결을 마치고, 업데이트는 기존 VM과 같은 Pages 프로젝트에 0.6.12을 배포한다. 연결된 차량은 Pages에서 별도 허용 절차 없이 요약할 수 있다. 이전 버전의 차량별 허용·차단 설정은 적용되지 않는다. 웹 화면과 CSV 다운로드는 계속 로그인이 필요하다.
 2. 뮤즈에 “이번 달 모델 Y 기록 요약해 줘”라고 요청한다. 뮤즈는 캐시에서 차량을 식별하고 `sh "$NVA_CLI" live summary --vehicle VEHICLE_ID`를 실행한다. 기간을 정하려면 `--from 2026-01-01 --to 2026-01-31`을 덧붙인다. 한국 시각 기준 양 끝 날짜를 포함해 최대 366일이며 기본은 이달 1일부터 오늘까지다. 여러 차량이면 사용자가 요청한 차량별로 실행한다.
 3. 기간, 표본 수, 첫·마지막 관측 시각, 계기판 거리 차이, 배터리 시작·종료·최저·최고, 충전 중 관측 횟수를 정리한다. 자료가 부족하면 미확인으로 표시한다. 관측 횟수를 실제 충전 횟수로 해석하지 않는다. 동기화 전 기록, 좌표, VIN과 원본 로그는 반환하지 않는다. Tesla API를 호출하지 않는다.
 
@@ -262,7 +268,7 @@ node bin/nva.js command execute REQUEST_ID --confirm RETURNED_CONFIRMATION --use
 
 ## Radar 외부 전송과 버전 비교
 
-1. 기존 개인 Pages와 VM을 모두 0.6.11로 업데이트하고 설정과 인증을 검증합니다. 통합 사이트는 별도 운영하므로 뮤즈가 배포하거나 개인 D1을 통합 사이트에 연결하지 않습니다. 기존 참여자도 외부 전송은 꺼진 상태로 시작합니다.
+1. 기존 개인 Pages와 VM을 모두 0.6.12로 업데이트하고 설정과 인증을 검증합니다. 통합 사이트는 별도 운영하므로 뮤즈가 배포하거나 개인 D1을 통합 사이트에 연결하지 않습니다. 기존 참여자도 외부 전송은 꺼진 상태로 시작합니다.
 2. 소유자가 개인 Pages에서 차량을 선택하고 **커뮤니티 통계** 참여를 선택합니다. ID 대기 중에는 다음 기록 업로드를 기다리거나 뮤즈에 해당 차량의 통계 설정 동기화를 요청한 후 다시 엽니다.
 3. 소유자가 **Radar 외부 통계 참여**에서 모델·연식·국가 코드(한국은 KR)를 확인하고 동의 체크 후 **Radar 전송 시작**을 누릅니다. 뮤즈가 대신 동의하지 않습니다. 거절해도 개인 기능은 모두 유지됩니다.
 4. 개인 Pages가 현재 최신 기록과 이후 기록 업로드 때 랜덤 ID, 모델, 연식, 국가, 펌웨어와 FSD 버전을 [Radar](https://naalab-radar.pages.dev)에 보냅니다. 별도 무작위 인증키를 사용합니다. VIN, 차량명, 좌표, 주행·충전 기록, Tesla 인증정보는 보내지 않습니다. Radar에는 ID와 인증키 해시, 최신 신고와 수신·버전 상승 관측 시각이 저장됩니다. 전송 대기 시 최신 기록 다시 전송을 선택합니다. 추가 Tesla 조회는 없습니다.

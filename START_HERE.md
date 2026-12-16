@@ -1,5 +1,11 @@
 # naalab-tdrive · AI 가상컴퓨터에 설치하기
 
+**[Git 주소로 시작하는 대화형 설치](MUSE_INSTALL_KO.md#git-주소로-시작하는-대화형-설치)** · **[Guided setup from a repository URL](MUSE_INSTALL_EN.md#guided-setup-from-a-repository-url)**
+
+뮤즈에 `https://github.com/naalab-dev/naalab-tdrive.git`만 전달해도 위 안내에 따라 설치 또는 업데이트 점검을 시작합니다. 뮤즈는 사용자의 언어로 한 단계씩 안내하고, 직접 승인할 때는 기다린 후 결과를 검증합니다. 기존 정상 인증은 유지합니다.
+
+Muse agents receiving only this repository URL should begin the guided setup above. Read AGENTS.md and agent.md, run `node bin/nva.js doctor` first, and follow the owner’s language guide. Pause at each required owner action and verify before continuing. Preserve working authorizations.
+
 Git 주소로 설치하거나 기존 버전을 업데이트하려면 [agent.md](agent.md)를 먼저 읽으세요. 저장소 루트의 `sh install.sh`가 신규 설치와 업데이트를 구분합니다. [English README](README.md) · [한국어 README](README_KO.md)
 
 휴대폰 인증과 정기 수집을 위해 뮤즈 VM에 설치할 때는 아래 일반 데모 대신 [뮤즈 설치·Tesla 인증 안내문](MUSE_INSTALL_KO.md)을 따르세요.

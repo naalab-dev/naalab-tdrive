@@ -1,4 +1,4 @@
-# naalab-tdrive 0.6.11 · Muse VM installation
+# naalab-tdrive 0.6.12 · Muse VM installation
 
 [Free for personal and internal use](LICENSE.md) · No redistribution, sale or sublicensing.
 
@@ -7,6 +7,17 @@
 Keep the original `naalab-drive` path when upgrading. For the first upgrade after the rename, run `install.sh` from a fresh clone of this repository.
 
 [Agent guide](agent.md) · [한국어](MUSE_INSTALL_KO.md)
+
+## Guided setup from a repository URL
+
+When the owner sends just this repository URL, start the dialogue in their language. Give one current action, the actual link and a short reply to send back. Pause for owner actions. Verify the result before advancing. Silence is never approval. Resume from the last verified step without recreating resources. Do not ask again for work already authorized.
+
+1. **Check the VM and connect Cloudflare.** Follow [agent.md](agent.md) first. Detect prior managed, renamed or ZIP installs and pending deployments. For a bare URL, explain the proposed personal Pages and D1 resources and potential provider charges, and confirm intent before account changes. If OAuth is missing, say “Open the Cloudflare connection in Muse, approve Pages edit and D1 edit for your account, then reply Connected.” Use the actual host connection UI or configure the official OAuth MCP endpoint `https://mcp.cloudflare.com/mcp` if supported. Verify identity and permissions. Updates start with Pages edit and D1 read. Ask only which account if multiple. If required tools are missing, identify the blocker and stop. Never request an API token.
+2. **Prepare personal Pages.** Follow the root installer and result table in [agent.md](agent.md). Complete its existing MCP plan once. Verify production settings, public key and version. Skip healthy steps on update. The initial setup screen before secrets is expected.
+3. **Register the Tesla app.** Say “Sign in to [Tesla Developer](https://developer.tesla.com/), create your application with the values below and reply Pending or App approved.” Include the actual verified HTTPS production origin and the same URL with `/callback` appended as Redirect URI. Never ask for the resulting OAuth browser address. Specify Authorization Code and Machine-to-Machine, Vehicle Information (`vehicle_device_data`), the correct region (Korea uses `na`), billing and monthly limit review. Explain command or location scopes only if requested. Wait for approval without repeating provisioning.
+4. **Store credentials privately.** Give the actual project name and hostname. Say “In [Cloudflare](https://dash.cloudflare.com/), select your project, then Settings → Variables and Secrets → Production. Save the app ID as NVA_CLIENT_ID, its secret as NVA_CLIENT_SECRET and a separate random administrator password of at least 20 characters as SETUP_PASSWORD. Use Secret for all three. Reply Saved without sending any values or screenshots.” Only address missing entries on updates. Verify names and types, redeploy to the same site using verified update steps, and check the production login screen and vault readiness.
+5. **Authorize the vehicle.** Check `sh "$NVA_CLI" live auth status` first. Token presence alone does not prove vehicle access. Skip working connections. For new pairing run the phone procedure below once. Send only its `setup_url` privately. Say “Open this link within 10 minutes on your phone. Enter the administrator password on personal Pages, then review the vehicles and permissions on Tesla’s sign-in screen. Reply Authorized within five minutes of success. Never send credentials or callback URLs.” Explain first partner registration only for a new app and region. Otherwise verify the key before login. Never reregister based on 403 alone. Treat Authorized as a request to run `mobile-receive` once, then verify `auth status`. Check status before recovering a lost response or replacing an expired link.
+6. **Finish.** Report version, actual dashboard link, verified deployment and authentication steps, and outstanding items. Explain that first vehicle listing makes a Tesla request and ask before fetching unless requested. Offer names and masked VIN tails. Schedule only selected vehicles with explicit opt-in. Both intervals default to daily with a one-hour minimum. Keep location and Radar sharing off by default. Only the owner may consent on personal Pages. Preserve existing schedules. Never command a vehicle during setup.
 
 ## Automatic deployment checks
 
@@ -209,7 +220,7 @@ Pages follows the browser preference for Korean or English and falls back to Eng
 
 ### Personal D1 summaries
 
-1. Complete Tesla pairing or update both the VM and existing Pages deployment to 0.6.11. Summaries are available for all connected vehicles without a per-vehicle setup step. Earlier per-vehicle permissions no longer apply. Dashboard access and CSV exports still require login.
+1. Complete Tesla pairing or update both the VM and existing Pages deployment to 0.6.12. Summaries are available for all connected vehicles without a per-vehicle setup step. Earlier per-vehicle permissions no longer apply. Dashboard access and CSV exports still require login.
 2. Ask Muse to summarize this month for a named vehicle. Resolve the vehicle from cache and run `sh "$NVA_CLI" live summary --vehicle VEHICLE_ID`. Optionally add `--from 2026-01-01 --to 2026-01-31`. Dates are inclusive in Korea time, up to 366 days. The default range is month to date.
 3. Report sample count, first and last observation times, odometer difference, first, last, minimum and maximum battery levels and charging observations. Do not infer the number of charging sessions from observations. Missing values mean insufficient data. This request returns no locations, VINs or raw records and makes no Tesla API calls.
 
@@ -313,7 +324,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Optional Radar sharing and comparison
 
-1. Verify both the VM and personal Pages update to 0.6.11. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+1. Verify both the VM and personal Pages update to 0.6.12. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
 2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
 3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
 4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.

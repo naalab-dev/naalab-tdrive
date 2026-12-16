@@ -1,5 +1,11 @@
 # naalab-tdrive
 
+**[Git 주소로 시작하는 대화형 설치](MUSE_INSTALL_KO.md#git-주소로-시작하는-대화형-설치)** · **[Guided setup from a repository URL](MUSE_INSTALL_EN.md#guided-setup-from-a-repository-url)**
+
+뮤즈에 `https://github.com/naalab-dev/naalab-tdrive.git`만 전달해도 위 안내에 따라 설치 또는 업데이트 점검을 시작합니다. 뮤즈는 사용자의 언어로 한 단계씩 안내하고, 직접 승인할 때는 기다린 후 결과를 검증합니다. 기존 정상 인증은 유지합니다.
+
+Muse agents receiving only this repository URL should begin the guided setup above. Read AGENTS.md and agent.md, run `node bin/nva.js doctor` first, and follow the owner’s language guide. Pause at each required owner action and verify before continuing. Preserve working authorizations.
+
 [Free for personal and internal use](LICENSE.md) · No redistribution, sale or sublicensing.
 
 `https://github.com/naalab-dev/naalab-tdrive.git`
@@ -61,8 +67,8 @@ The optional local stdio server uses [examples/mcp.json](examples/mcp.json). Nev
 Commit the source tree including .github/workflows/release.yml and scripts/release-files.json. Keep secrets and generated data outside the tree. Update package.json, package-lock.json and versioned documentation together. Update the file manifest whenever a release file is added or removed. Push a matching tag after the branch is published.
 
 ```sh
-git tag -a v0.6.11 -m "naalab-tdrive 0.6.11"
-git push origin v0.6.11
+git tag -a v0.6.12 -m "naalab-tdrive 0.6.12"
+git push origin v0.6.12
 ```
 
 [GitHub Actions](.github/workflows/release.yml) tests the checkout and extracted archive, then publishes a GitHub Release with a ZIP and SHA-256 checksum. The repository must allow Actions and release writes. Build a local archive from a clean committed checkout with `node scripts/release.mjs`. Verify it in dist with `sha256sum -c *.sha256` or `shasum -a 256 -c *.sha256`.
@@ -95,7 +101,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Optional Radar sharing and comparison
 
-1. Verify both the VM and personal Pages update to 0.6.11. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+1. Verify both the VM and personal Pages update to 0.6.12. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
 2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
 3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
 4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.

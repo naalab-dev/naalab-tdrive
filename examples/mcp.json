@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "naalab-vehicle-agent": {
+      "command": "node",
+      "args": ["/absolute/path/to/naalab-vehicle-agent/bin/nva.js", "mcp"],
+      "env": {
+        "NVA_DATA_DIR": "/persistent/private/nva",
+        "NVA_VAULT_KEY": "INJECT_FROM_HOST_SECRET_STORE",
+        "NVA_CLIENT_ID": "INJECT_FROM_HOST_SECRET_STORE",
+        "NVA_CLIENT_SECRET": "INJECT_FROM_HOST_SECRET_STORE",
+        "NVA_REDIRECT_URI": "https://your-registered-domain.example/callback",
+        "NVA_REGION": "na",
+        "NVA_ENABLE_COMMANDS": "0",
+        "NVA_EXPOSE_EXECUTE_TOOL": "0"
+      }
+    }
+  }
+}

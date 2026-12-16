@@ -1,0 +1,50 @@
+name: Publish NAALab Drive
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node bin/nva.js doctor
+      - run: node --test test/*.test.js
+      - run: node scripts/release.mjs "$GITHUB_REF_NAME"
+      - name: Verify the extracted package
+        run: |
+          unzip -q dist/*.zip -d "$RUNNER_TEMP/check"
+          cd "$RUNNER_TEMP/check/naalab-vehicle-agent"
+          node bin/nva.js doctor
+          node --test test/*.test.js
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: dist/*
+          if-no-files-found: error
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum --check *.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes *.zip *.sha256

@@ -1,16 +1,18 @@
-# NAALab Drive
+# naalab-tdrive
 
-[Free for personal and internal use](LICENSE.md) · Third-party fees may apply.
+[Free for personal and internal use](LICENSE.md) · No redistribution, sale or sublicensing.
 
 `https://github.com/naalab-dev/naalab-tdrive.git`
 
+Keep the original `naalab-drive` path when upgrading. For the first upgrade after the rename, run `install.sh` from a fresh clone of this repository.
+
 [한국어 README](README_KO.md) · [Muse agent instructions](agent.md) · [English setup](MUSE_INSTALL_EN.md) · [한국어 설치 안내](MUSE_INSTALL_KO.md)
 
-NAALab Drive runs in one owner's private AI VM. It connects a personal Tesla Fleet API app to a Cloudflare Pages dashboard and D1 history. The CLI and local stdio MCP run on Node.js 24 with built-in SQLite. The dashboard follows the browser's Korean or English preference.
+naalab-tdrive runs in one owner's private AI VM. It connects a personal Tesla Fleet API app to a Cloudflare Pages dashboard and D1 history. The CLI and local stdio MCP run on Node.js 24 with built-in SQLite. The dashboard follows the browser's Korean or English preference.
 
 ## Install with Muse
 
-Share the trusted HTTPS URL of this repository with Muse. For an explicit request, use “Follow agent.md to install or update NAALab Drive, keep my existing settings, and deploy to my own Cloudflare Pages project.”
+Share the trusted HTTPS URL of this repository with Muse. For an explicit request, use “Follow agent.md to install or update naalab-tdrive, keep my existing settings, and deploy to my own Cloudflare Pages project.”
 
 Start with [agent.md](agent.md). Git, a persistent private directory and shell access are required. Real Tesla access requires a working vault and Tesla OAuth. A repository link alone cannot grant permissions. The owner approves Cloudflare OAuth, configures a personal Tesla developer app and completes Tesla sign-in.
 
@@ -59,8 +61,8 @@ The optional local stdio server uses [examples/mcp.json](examples/mcp.json). Nev
 Commit the source tree including .github/workflows/release.yml and scripts/release-files.json. Keep secrets and generated data outside the tree. Update package.json, package-lock.json and versioned documentation together. Update the file manifest whenever a release file is added or removed. Push a matching tag after the branch is published.
 
 ```sh
-git tag -a v0.6.10 -m "NAALab Drive 0.6.10"
-git push origin v0.6.10
+git tag -a v0.6.11 -m "naalab-tdrive 0.6.11"
+git push origin v0.6.11
 ```
 
 [GitHub Actions](.github/workflows/release.yml) tests the checkout and extracted archive, then publishes a GitHub Release with a ZIP and SHA-256 checksum. The repository must allow Actions and release writes. Build a local archive from a clean committed checkout with `node scripts/release.mjs`. Verify it in dist with `sha256sum -c *.sha256` or `shasum -a 256 -c *.sha256`.
@@ -93,7 +95,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Optional Radar sharing and comparison
 
-1. Verify both the VM and personal Pages update to 0.6.10. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+1. Verify both the VM and personal Pages update to 0.6.11. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
 2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
 3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
 4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.

@@ -1,8 +1,10 @@
-# NAALab Drive 0.6.10 · Muse installation guide / 뮤즈 설치 가이드
+# naalab-tdrive 0.6.11 · Muse installation guide / 뮤즈 설치 가이드
 
-[Free for personal and internal use](LICENSE.md) · Third-party fees may apply.
+[Free for personal and internal use](LICENSE.md) · No redistribution, sale or sublicensing.
 
 `https://github.com/naalab-dev/naalab-tdrive.git`
+
+Keep the original `naalab-drive` path when upgrading. For the first upgrade after the rename, run `install.sh` from a fresh clone of this repository.
 
 [한국어 전체 절차와 요청 문구](MUSE_INSTALL_KO.md) · [English instructions and prompts](MUSE_INSTALL_EN.md) · [Safety rules](AGENTS.md)
 
@@ -17,7 +19,7 @@ Fresh installs automatically derive the vault key from the VM signing key by def
 사용자가 이 저장소 주소로 설치나 업데이트를 요청하면 아래 절차를 수행한다. Git 주소만으로 사용자 계정 권한을 대신 승인할 수 없다. 최초 Cloudflare OAuth와 Tesla 로그인은 사용자가 직접 진행한다.
 
 1. 사용자가 지정한 신뢰할 수 있는 HTTPS Git 주소를 새 임시 폴더에 clone한다. 저장소 루트에서 AGENTS.md를 읽고 `node bin/nva.js doctor`를 먼저 실행한다. Node.js 24.x, Git, 개인 영구 저장소, 사용 가능한 보관 키 방식과 예약 기능을 확인한다.
-2. 이전 설치를 확인한다. 기본 관리 경로는 XDG_DATA_HOME 또는 `$HOME/.local/share` 아래 naalab-drive다. 사용자 지정 NVA_INSTALL_ROOT는 그대로 유지한다. 기존 ZIP 설치라면 이전 호스트 예약과 설정에서 NVA_MUSE_DATA_ROOT 절대 경로를 찾아 지정한다. 기존 경로와 키가 불확실하면 중단한다. 이전 이름 정보만 빠진 경우 한국어 안내의 pages adopt 절차를 따른다.
+2. 이전 설치를 확인한다. 기본 관리 경로는 XDG_DATA_HOME 또는 `$HOME/.local/share` 아래 naalab-tdrive다. 사용자 지정 NVA_INSTALL_ROOT는 그대로 유지한다. 기존 ZIP 설치라면 이전 호스트 예약과 설정에서 NVA_MUSE_DATA_ROOT 절대 경로를 찾아 지정한다. 기존 경로와 키가 불확실하면 중단한다. 이전 이름 정보만 빠진 경우 한국어 안내의 pages adopt 절차를 따른다.
 3. 공식 Cloudflare OAuth MCP에서 대상 계정을 확인한다. 저장소 루트에서 `sh install.sh --account "$ACCOUNT_ID"`를 한 번 실행한다. 신규 설치와 업데이트가 자동 구분된다. 이미 관리형 설치라면 `sh update.sh --check`로 버전을 확인하고 `sh update.sh`를 사용해도 된다. 로컬 전용 설치는 `--local`을 사용하고 Pages 미배포를 구분해 보고한다.
 4. 아래 결과 처리 표를 따른다. 신규 설치의 Production 비밀 설정과 Tesla 인증은 [한국어 안내](MUSE_INSTALL_KO.md)를 따른다. 기존 프로젝트를 다시 생성하거나 기존 정상 인증을 반복하지 않는다. 비밀값은 채팅으로 요청하지 않는다.
 5. 활성화된 결과의 cli 경로를 계속 사용한다. 기존 예약 작업은 실행 경로만 한 번 교체하고 주기, 데이터, 보관 키, 차량 선택과 승인 설정을 보존한다. 새 예약은 사용자가 명시적으로 선택한 차량에만 설정한다. 즉시 제어는 차량·동작·값·만료 시각을 매번 확인한다. 차량 제어 예약은 지원하지 않는다. AI는 알림만 예약하고 실행 시 사용자 승인을 받는다. 경로는 말한 순서대로 마지막 장소를 목적지로 삼고 전체 경로를 확인한다. MUSE_INSTALL_KO.md를 따른다.
@@ -26,7 +28,7 @@ Fresh installs automatically derive the vault key from the VM signing key by def
 ## Git URL · English agent instructions
 
 1. Clone the trusted HTTPS URL supplied by the owner into a fresh directory. Read AGENTS.md and run `node bin/nva.js doctor` first. Check Git, Node.js 24.x, private persistent storage, the available vault backend and scheduler.
-2. Find the prior installation under naalab-drive in XDG_DATA_HOME or `$HOME/.local/share`, or preserve the existing NVA_INSTALL_ROOT. For older ZIP installations set NVA_MUSE_DATA_ROOT to the original data directory from host settings or the existing job. Stop if the original path or keys cannot be identified. See the [English guide](MUSE_INSTALL_EN.md) for missing resource names.
+2. Find the prior installation under naalab-tdrive in XDG_DATA_HOME or `$HOME/.local/share`, or preserve the existing NVA_INSTALL_ROOT. For older ZIP installations set NVA_MUSE_DATA_ROOT to the original data directory from host settings or the existing job. Stop if the original path or keys cannot be identified. See the [English guide](MUSE_INSTALL_EN.md) for missing resource names.
 3. Use the official Cloudflare OAuth MCP to identify the account. Run `sh install.sh --account "$ACCOUNT_ID"` once for either install or upgrade. A managed installation can also run `sh update.sh --check` followed by `sh update.sh`. Use --local only for VM-only installation.
 4. Handle the result below, then follow the phone setup guide for first-time secrets and Tesla OAuth. Skip reauthorization for a working connection. Never request secrets in chat.
 5. Use the stable cli path returned after activation. Migrate an existing scheduler command once, keeping the existing data, vault key, selections and intervals. Schedule only owner-selected vehicles. Confirm each immediate command independently. Only schedule reminders for future controls. Require fresh approval when due. Preserve spoken stop order with the last stop as destination. Follow MUSE_INSTALL_EN.md.
@@ -92,7 +94,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Radar 외부 전송과 버전 비교
 
-1. 기존 개인 Pages와 VM을 모두 0.6.10로 업데이트하고 설정과 인증을 검증합니다. 통합 사이트는 별도 운영하므로 뮤즈가 배포하거나 개인 D1을 통합 사이트에 연결하지 않습니다. 기존 참여자도 외부 전송은 꺼진 상태로 시작합니다.
+1. 기존 개인 Pages와 VM을 모두 0.6.11로 업데이트하고 설정과 인증을 검증합니다. 통합 사이트는 별도 운영하므로 뮤즈가 배포하거나 개인 D1을 통합 사이트에 연결하지 않습니다. 기존 참여자도 외부 전송은 꺼진 상태로 시작합니다.
 2. 소유자가 개인 Pages에서 차량을 선택하고 **커뮤니티 통계** 참여를 선택합니다. ID 대기 중에는 다음 기록 업로드를 기다리거나 뮤즈에 해당 차량의 통계 설정 동기화를 요청한 후 다시 엽니다.
 3. 소유자가 **Radar 외부 통계 참여**에서 모델·연식·국가 코드(한국은 KR)를 확인하고 동의 체크 후 **Radar 전송 시작**을 누릅니다. 뮤즈가 대신 동의하지 않습니다. 거절해도 개인 기능은 모두 유지됩니다.
 4. 개인 Pages가 현재 최신 기록과 이후 기록 업로드 때 랜덤 ID, 모델, 연식, 국가, 펌웨어와 FSD 버전을 [Radar](https://naalab-radar.pages.dev)에 보냅니다. 별도 무작위 인증키를 사용합니다. VIN, 차량명, 좌표, 주행·충전 기록, Tesla 인증정보는 보내지 않습니다. Radar에는 ID와 인증키 해시, 최신 신고와 수신·버전 상승 관측 시각이 저장됩니다. 전송 대기 시 최신 기록 다시 전송을 선택합니다. 추가 Tesla 조회는 없습니다.
@@ -101,7 +103,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Optional Radar sharing and comparison
 
-1. Verify both the VM and personal Pages update to 0.6.10. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+1. Verify both the VM and personal Pages update to 0.6.11. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
 2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
 3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
 4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.

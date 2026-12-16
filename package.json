@@ -1,8 +1,8 @@
 {
-  "name": "@naalab/vehicle-agent",
-  "version": "0.6.10",
+  "name": "naalab-tdrive",
+  "version": "0.6.11",
   "repository": { "type": "git", "url": "git+https://github.com/naalab-dev/naalab-tdrive.git" },
-  "description": "NAALab Drive single-user CLI and local MCP tools for Tesla Fleet API in an AI virtual computer",
+  "description": "naalab-tdrive single-user CLI and local MCP tools for Tesla Fleet API in an AI virtual computer",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "engines": { "node": ">=24.0.0 <25" },

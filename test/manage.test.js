@@ -27,7 +27,7 @@ function fixture(t) {
     if (broken) writeFileSync(join(repo,'bin/nva.js'),'throw new Error("bad build");');
     git('add','.');git('commit','-qm',version);git('tag','-a','v'+version,'-m',version);
   };
-  const run=(args,code=0,cwd=src,extra={})=>{
+  const run=(args,code=0,cwd=repo,extra={})=>{
     const r=spawnSync('sh',args,{cwd,env:{...env,...extra},encoding:'utf8'});
     assert.equal(r.status,code,JSON.stringify({out:r.stdout,err:r.stderr}));
     return JSON.parse(code?r.stderr:r.stdout);
@@ -94,7 +94,7 @@ test('Muse MCP staging leaves current active until verified, cancel is local and
   assert.deepEqual(run(['update.sh']),staged);
   assert.equal(run(['update.sh','--cancel']).state,'staging_cancelled');
   assert.equal(statSync(join(data,'mobile-signing.pem')).ino,inode);
-  const failed=run(['update.sh'],1,src,{NVA_CF_MCP_EXECUTE:'/no/such/adapter'});
+  const failed=run(['update.sh'],1,active,{NVA_CF_MCP_EXECUTE:'/no/such/adapter'});
   assert.equal(failed.error,'deployment_unconfirmed_check_pages_before_retry');
   assert.equal(realpathSync(active),before);
 });

@@ -13,7 +13,9 @@ import { versionAt, compareVersions, releaseFiles } from './release.mjs';
 process.umask(0o077);
 const source=realpathSync(fileURLToPath(new URL('../',import.meta.url)));
 const env=process.env;
-const root=env.NVA_INSTALL_ROOT || join(env.XDG_DATA_HOME || join(homedir(),'.local','share'),'naalab-drive');
+const home=env.XDG_DATA_HOME || join(homedir(),'.local','share');
+const legacy=join(home,'naalab-drive');
+const root=env.NVA_INSTALL_ROOT || (existsSync(join(legacy,'install.json')) ? legacy : join(home,'naalab-tdrive'));
 const current=join(root,'current'), settings=join(root,'install.json'), pending=join(root,'pending.json');
 const minimal={PATH:env.PATH,HOME:env.HOME,LANG:'C',GIT_TERMINAL_PROMPT:'0',GIT_ALLOW_PROTOCOL:'https:file'};
 function run(cwd,cmd,args,extra={},reason='command_failed') {

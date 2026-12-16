@@ -1,4 +1,4 @@
-# NAALab Drive · AI 가상컴퓨터에 설치하기
+# naalab-tdrive · AI 가상컴퓨터에 설치하기
 
 Git 주소로 설치하거나 기존 버전을 업데이트하려면 [agent.md](agent.md)를 먼저 읽으세요. 저장소 루트의 `sh install.sh`가 신규 설치와 업데이트를 구분합니다. [English README](README.md) · [한국어 README](README_KO.md)
 

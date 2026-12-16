@@ -1,8 +1,10 @@
-# NAALab Drive 0.6.10 · Muse VM installation
+# naalab-tdrive 0.6.11 · Muse VM installation
 
-[Free for personal and internal use](LICENSE.md) · Third-party fees may apply.
+[Free for personal and internal use](LICENSE.md) · No redistribution, sale or sublicensing.
 
 `https://github.com/naalab-dev/naalab-tdrive.git`
+
+Keep the original `naalab-drive` path when upgrading. For the first upgrade after the rename, run `install.sh` from a fresh clone of this repository.
 
 [Agent guide](agent.md) · [한국어](MUSE_INSTALL_KO.md)
 
@@ -45,7 +47,7 @@ Fresh installs automatically derive the vault key from the VM signing key by def
 Give Muse a trusted HTTPS repository URL. If a bare link does not start the task, add “Follow agent.md to install this repository or update my existing installation.” Muse needs Git, Node.js 24, a private persistent filesystem and shell execution. No npm install is required.
 
 1. Use the supplied URL as REPO_URL. Clone into a temporary directory and read AGENTS.md and agent.md. An existing managed installation can also use its current/update.sh directly.
-2. The default root is naalab-drive under XDG_DATA_HOME or `$HOME/.local/share`. To choose another persistent location set NVA_INSTALL_ROOT consistently. **Migrating from a ZIP** requires setting NVA_MUSE_DATA_ROOT to the original absolute data directory before installation. Check existing host jobs and settings first. If the original location is uncertain, resolve it before creating any resources. For older installations missing resource names, use the pages adopt procedure below.
+2. The default root is naalab-tdrive under XDG_DATA_HOME or `$HOME/.local/share`. To choose another persistent location set NVA_INSTALL_ROOT consistently. **Migrating from a ZIP** requires setting NVA_MUSE_DATA_ROOT to the original absolute data directory before installation. Check existing host jobs and settings first. If the original location is uncertain, resolve it before creating any resources. For older installations missing resource names, use the pages adopt procedure below.
 3. Identify the account through the official Cloudflare OAuth MCP. Use its 32-character ACCOUNT_ID. Ask the owner to choose if several accounts are available. Never request a personal API token.
 
 ```sh
@@ -78,11 +80,11 @@ Validation failures keep the running version intact. A failed post-switch check 
 
 **Existing installation**
 
-> Preserve any existing vault. For legacy pending setup only, follow step 5 of VM vault setup and verify vault status. Update NAALab Drive from this ZIP. Read AGENTS.md and agent.md, then run node bin/nva.js doctor first. Preserve the original private data path, both signing keys, vault key, Tesla authorization, schedules, Cloudflare project, domain, D1 database, retention and secrets. Use the official Cloudflare OAuth MCP and pages mcp-update. Verify the binding, publish to the existing production branch and check the deployment and public key. Do not create resources, ask for an API token or repeat Tesla registration. Keep queued logs until the new Worker acknowledges them.
+> Preserve any existing vault. For legacy pending setup only, follow step 5 of VM vault setup and verify vault status. Update naalab-tdrive from this ZIP. Read AGENTS.md and agent.md, then run node bin/nva.js doctor first. Preserve the original private data path, both signing keys, vault key, Tesla authorization, schedules, Cloudflare project, domain, D1 database, retention and secrets. Use the official Cloudflare OAuth MCP and pages mcp-update. Verify the binding, publish to the existing production branch and check the deployment and public key. Do not create resources, ask for an API token or repeat Tesla registration. Keep queued logs until the new Worker acknowledges them.
 
 **First installation**
 
-> Use default automatic VM signing key derivation and verify vault status without displaying keys. Install NAALab Drive from this ZIP in my personal VM. Read AGENTS.md and agent.md and run node bin/nva.js doctor first. Use the official Cloudflare OAuth MCP and pages mcp-new to create my randomly named Pages project and D1, bind DB, deploy and verify the public key. Tell me when I need to approve OAuth or enter secrets on my phone. Never ask me for secrets or callback URLs in chat. Keep passkeys optional. Verify that records and CSV require login. Start mobile pairing and pick up the result when I ask. List vehicles by name and last six VIN characters. Only schedule vehicles I explicitly select. Default to daily reads and daily uploads, unlimited D1 retention and location off. Require explicit approval for every vehicle command at execution time.
+> Use default automatic VM signing key derivation and verify vault status without displaying keys. Install naalab-tdrive from this ZIP in my personal VM. Read AGENTS.md and agent.md and run node bin/nva.js doctor first. Use the official Cloudflare OAuth MCP and pages mcp-new to create my randomly named Pages project and D1, bind DB, deploy and verify the public key. Tell me when I need to approve OAuth or enter secrets on my phone. Never ask me for secrets or callback URLs in chat. Keep passkeys optional. Verify that records and CSV require login. Start mobile pairing and pick up the result when I ask. List vehicles by name and last six VIN characters. Only schedule vehicles I explicitly select. Default to daily reads and daily uploads, unlimited D1 retention and location off. Require explicit approval for every vehicle command at execution time.
 
 ## 1. Prepare the private VM
 
@@ -90,7 +92,7 @@ Use Node.js 24.x with built-in SQLite. Extract the ZIP into its own program dire
 
 ```sh
 node bin/nva.js doctor
-NVA_CLI="/absolute/path/to/naalab-vehicle-agent/scripts/muse-cli.sh"
+NVA_CLI="/absolute/path/to/naalab-tdrive/scripts/muse-cli.sh"
 export NVA_MUSE_DATA_ROOT="/absolute/persistent/private/vehicle-data"
 sh scripts/install.sh
 sh "$NVA_CLI" demo vehicles
@@ -207,7 +209,7 @@ Pages follows the browser preference for Korean or English and falls back to Eng
 
 ### Personal D1 summaries
 
-1. Complete Tesla pairing or update both the VM and existing Pages deployment to 0.6.10. Summaries are available for all connected vehicles without a per-vehicle setup step. Earlier per-vehicle permissions no longer apply. Dashboard access and CSV exports still require login.
+1. Complete Tesla pairing or update both the VM and existing Pages deployment to 0.6.11. Summaries are available for all connected vehicles without a per-vehicle setup step. Earlier per-vehicle permissions no longer apply. Dashboard access and CSV exports still require login.
 2. Ask Muse to summarize this month for a named vehicle. Resolve the vehicle from cache and run `sh "$NVA_CLI" live summary --vehicle VEHICLE_ID`. Optionally add `--from 2026-01-01 --to 2026-01-31`. Dates are inclusive in Korea time, up to 366 days. The default range is month to date.
 3. Report sample count, first and last observation times, odometer difference, first, last, minimum and maximum battery levels and charging observations. Do not infer the number of charging sessions from observations. Missing values mean insufficient data. This request returns no locations, VINs or raw records and makes no Tesla API calls.
 
@@ -311,7 +313,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Optional Radar sharing and comparison
 
-1. Verify both the VM and personal Pages update to 0.6.10. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+1. Verify both the VM and personal Pages update to 0.6.11. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
 2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
 3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
 4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.

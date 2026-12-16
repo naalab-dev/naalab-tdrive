@@ -7,7 +7,7 @@ import { check } from '../lib/common.js';
 
 export function versionAt(root) {
   const pkg=JSON.parse(readFileSync(join(root,'package.json'),'utf8'));
-  check(pkg.name==='@naalab/vehicle-agent' && /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/.test(pkg.version),'invalid_release');
+  check(['naalab-tdrive','@naalab/vehicle-agent'].includes(pkg.name) && /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/.test(pkg.version),'invalid_release');
   return pkg.version;
 }
 export function compareVersions(a,b) {
@@ -40,8 +40,8 @@ if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)
   if (tag) check(git('rev-parse','HEAD')===git('rev-parse','refs/tags/'+tag+'^{commit}'),'tag_commit_mismatch');
   const out=join(root,'dist');
   mkdirSync(out,{recursive:true});
-  const name='naalab-drive-muse-'+version+'.zip', path=join(out,name);
-  git('archive','--format=zip','--prefix=naalab-vehicle-agent/','--output='+path,'HEAD','--',...files);
+  const name='naalab-tdrive-muse-'+version+'.zip', path=join(out,name);
+  git('archive','--format=zip','--prefix=naalab-tdrive/','--output='+path,'HEAD','--',...files);
   const hash=createHash('sha256').update(readFileSync(path)).digest('hex');
   writeFileSync(path+'.sha256',hash+'  '+name+'\n');
   console.log(JSON.stringify({version,name,sha256:hash}));

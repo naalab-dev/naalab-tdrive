@@ -2,7 +2,7 @@
   "mcpServers": {
     "naalab-vehicle-demo": {
       "command": "node",
-      "args": ["/absolute/path/to/naalab-vehicle-agent/bin/nva.js", "--demo", "--data-dir", "/persistent/private/nva-demo", "mcp"]
+      "args": ["/absolute/path/to/naalab-tdrive/bin/nva.js", "--demo", "--data-dir", "/persistent/private/nva-demo", "mcp"]
     }
   }
 }

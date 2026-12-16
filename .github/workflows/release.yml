@@ -1,4 +1,4 @@
-name: Publish NAALab Drive
+name: Publish naalab-tdrive
 on:
   push:
     tags:
@@ -23,7 +23,7 @@ jobs:
       - name: Verify the extracted package
         run: |
           unzip -q dist/*.zip -d "$RUNNER_TEMP/check"
-          cd "$RUNNER_TEMP/check/naalab-vehicle-agent"
+          cd "$RUNNER_TEMP/check/naalab-tdrive"
           node bin/nva.js doctor
           node --test test/*.test.js
       - uses: actions/upload-artifact@v7

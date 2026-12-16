@@ -43,6 +43,9 @@ test('Git tags, idempotent install, update check, rollback and failed update pre
   assert.equal(initial.state,'installed');
   assert.deepEqual(initial.vault,{ready:true,backend:'vm-signing-v1',created:true});
   assert.equal(initial.version,'0.5.0');
+  const personal=run([initial.cli,'pages','custom-init']);
+  writeFileSync(personal.file,JSON.stringify({version:1,name:'Owner Garage',theme:'auto'}));
+  const revision=run([initial.cli,'pages','custom-check']).revision;
   const key=join(data,'vehicle-signing.pem'),inode=statSync(key).ino;
   writeFileSync(join(data,'sentinel'),'keep');
   const active=join(root,'current');
@@ -56,6 +59,9 @@ test('Git tags, idempotent install, update check, rollback and failed update pre
   assert.equal(realpathSync(active),before);
   assert.equal(run(['update.sh'],0,active).state,'updated');
   assert.notEqual(realpathSync(active),before);
+  assert.equal(run([initial.cli,'pages','custom-check']).revision,revision);
+  const rebuilt=run([initial.cli,'pages','update']);
+  assert.match(readFileSync(join(rebuilt.upload_directory,'_worker.js'),'utf8'),/Owner Garage/);
   assert.deepEqual(run([initial.cli,'pages','names']).cloudflare,initial.cloudflare);
   assert.equal(run(['update.sh','--rollback'],0,active).state,'rolled_back');
   assert.equal(realpathSync(active),before);

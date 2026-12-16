@@ -1,5 +1,9 @@
 # NAALab Drive
 
+[Free for personal and internal use](LICENSE.md) · Third-party fees may apply.
+
+`https://github.com/naalab-dev/naalab-tdrive.git`
+
 [한국어 README](README_KO.md) · [Muse agent instructions](agent.md) · [English setup](MUSE_INSTALL_EN.md) · [한국어 설치 안내](MUSE_INSTALL_KO.md)
 
 NAALab Drive runs in one owner's private AI VM. It connects a personal Tesla Fleet API app to a Cloudflare Pages dashboard and D1 history. The CLI and local stdio MCP run on Node.js 24 with built-in SQLite. The dashboard follows the browser's Korean or English preference.
@@ -38,7 +42,7 @@ Fresh installs automatically derive the vault key from the VM signing key by def
 - Only successfully collected readings enter the upload queue. The VM clears acknowledged logs and retains a location-free last status. D1 retention is one year, five years or unlimited. Location is opt-in per vehicle.
 - Signed summaries report distance and battery observations without returning GPS or raw history. Protect the VM and its backups. The dashboard supports passwords, optional passkeys and rate limits.
 - Usage estimates are specific to this VM. Alerts depend on the host messaging integration. Paid use requires explicit monthly approval. See [Tesla billing](https://developer.tesla.com/docs/fleet-api/billing-and-limits).
-- Control is disabled by default. Use the [Muse guide](MUSE_INSTALL_EN.md) for per-vehicle authorization, signed versus legacy commands, ordered navigation drafts and host approval. Use verified Muse coordinates without a Google key, or Google Maps place IDs for the whole route. GPS sends one command per stop. Resolve ambiguous matches before requesting approval. Only climate and charging support one-time or recurring reservations with approval at creation. Never retry an uncertain command.
+- Control is disabled by default. Use the [Muse guide](MUSE_INSTALL_EN.md) for per-vehicle authorization, signed versus legacy commands, ordered navigation drafts and host approval. Use verified Muse coordinates without a Google key, or Google Maps place IDs for the whole route. GPS sends one command per stop. Resolve ambiguous matches before requesting approval. Vehicle control is immediate only. Version 0.6.3 retires legacy control plans on database open. Collection and sync schedules remain independent. Never retry an uncertain command.
 
 ## Demo and development
 
@@ -55,8 +59,8 @@ The optional local stdio server uses [examples/mcp.json](examples/mcp.json). Nev
 Commit the source tree including .github/workflows/release.yml and scripts/release-files.json. Keep secrets and generated data outside the tree. Update package.json, package-lock.json and versioned documentation together. Update the file manifest whenever a release file is added or removed. Push a matching tag after the branch is published.
 
 ```sh
-git tag -a v0.6.2 -m "NAALab Drive 0.6.2"
-git push origin v0.6.2
+git tag -a v0.6.10 -m "NAALab Drive 0.6.10"
+git push origin v0.6.10
 ```
 
 [GitHub Actions](.github/workflows/release.yml) tests the checkout and extracted archive, then publishes a GitHub Release with a ZIP and SHA-256 checksum. The repository must allow Actions and release writes. Build a local archive from a clean committed checkout with `node scripts/release.mjs`. Verify it in dist with `sha256sum -c *.sha256` or `shasum -a 256 -c *.sha256`.
@@ -64,3 +68,34 @@ git push origin v0.6.2
 Local tests use simulated services. Actual Muse support, live Tesla access and Cloudflare deployment require verification on the target platform.
 
 **Offline reads and change tracking.** Default reads stay local. Requested refreshes and scheduled reads for selected vehicles use live data when online and Tesla's [vehicle_data_cached](https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-endpoints) when offline or asleep. A live HTTP 408 also triggers one cached request if budget permits. Never wake a vehicle. Report field timestamps and data source. Sync only changes and unacknowledged records.
+
+Personalize the display name, theme, dashboard ordering, optional charts and logo through [Muse](MUSE_INSTALL_EN.md#personalizing-pages-through-muse). Keep the original data directory on upgrades. Display names appear before login.
+
+### Default dashboard and CSV
+
+The dashboard leads with battery level and mileage, then monthly health, recent readings and API credit. Light and dark mode follow the device. The original 0.6.4 starter combination of layout, accent, width and light theme adopts the new defaults. Other personalized layouts and explicit themes remain intact. Use theme auto to follow the device on a customized installation.
+
+Sign in, select the vehicle and apply the selection before downloading CSV. The table shows three recent readings with up to 24 available when expanded. Download CSV includes all retained D1 samples for the displayed vehicle, oldest first, in UTF-8 with BOM. Columns include KST timestamp, battery percentage, charging state, odometer, charge added, latitude and longitude. Missing data stays blank. Keep location exports private. No Tesla refresh is needed.
+
+## Original battery capacity
+
+After verifying the installation or update, Muse looks up the original **usable capacity** in kWh for each selected vehicle by model year, model, trim and market. It only fills an empty value once. Choose the vehicle in Pages and open **Set original capacity** to edit it anytime. The new baseline applies to past monthly estimates without changing charge records.
+
+## Community statistics by vehicle
+
+Sign into personal Pages and select a vehicle with readings. **Community statistics** asks whether to participate. Participation is off by default. Skipping has no effect on existing features. **Do not participate** collapses the question until you reopen it. Only **Agree and opt in this vehicle** enables the selected vehicle. On the next history upload, the Muse VM creates a random UUID v4 and backs it up in personal D1. External Radar sharing requires a second, explicit opt-in.
+
+## FSD version
+
+Read only an explicit FSD software version from existing live or Tesla cached responses. In Muse, use `state.fsd_version` from `live snapshot --vehicle ID`, include source and observation time, and report **Unknown** for missing or invalid values. Label local fallback as last observed. Never infer a version, purchase or usage from vehicle firmware.
+
+Personal Pages shows the selected vehicle’s latest synced reading and appends FSD version to each CSV row. A fresh reading without a version shows Unknown while older readings are preserved. Standard polling may never provide this field. No additional Tesla calls or Fleet Telemetry server are needed.
+
+## Optional Radar sharing and comparison
+
+1. Verify both the VM and personal Pages update to 0.6.10. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
+3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
+4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.
+5. Compare my version is for active external participants only. A percentage and sample size require at least 20 other vehicles of the same country, model and year with known firmware. Do not interpret this as eligibility, timing or probability. Public 7 and 30 day charts count observed increases to the current version, excluding first registrations.
+6. Withdraw and delete ID stops sharing and requests remote deletion. A failed deletion retains the private link for Retry deletion. Confirm removal before disconnecting. Personal driving history stays intact. Rejoining uses a new ID. Inactive reports expire after 90 days and replay protection hashes after five minutes, cleaned on the next public stats read. Treat IDs as linkable pseudonyms.

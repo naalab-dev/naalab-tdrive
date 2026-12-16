@@ -110,7 +110,7 @@ async function passkeyRequest(request,env,ctx) {
     await ctx.save(await ctx.key('challenge',token),{challenge,action,session:ctx.session},120000);
     const options = {challenge,rpId:env.NVA_DOMAIN,timeout:90000,userVerification:'required'};
     if (action==='register') {
-      options.rp = {id:env.NVA_DOMAIN,name:'NAALab Drive'};
+      options.rp = {id:env.NVA_DOMAIN,name:appearance.name??'내 차고'};
       options.user = {id:url64(crypto.getRandomValues(new Uint8Array(32))),name:'owner',displayName:'차량 관리자'};
       options.pubKeyCredParams = [{type:'public-key',alg:-7}];
       options.authenticatorSelection = {residentKey:'required',userVerification:'required'};

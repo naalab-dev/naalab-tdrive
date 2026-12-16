@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, generateKeyPairSync, createHash, sign } from 'node:crypto';
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { Store } from '../lib/store.js';
 import { Auth } from '../lib/auth.js';
 import { countUsage } from '../lib/usage.js';
-import { startMobile, receiveMobile, uploadHistory, uploadUsage, historySummary } from '../lib/mobile.js';
+import { startMobile, receiveMobile, uploadHistory, uploadUsage, historySummary, originalCapacity, syncStatistics } from '../lib/mobile.js';
 
 test('personal Pages worker: signed pairing, state, single claim, Fleet refresh without client secret', async t => {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'nva-phone-'));
@@ -30,8 +30,14 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
       let values = [];
       return {bind(...args){values=args;return this;},run:()=>stmt.run(...values),all:()=>({results:stmt.all(...values)}),first:()=>stmt.get(...values)};
     }}};
-  const result = execFileSync('sh',['scripts/muse-cli.sh','pages','mobile'],{env:{PATH:process.env.PATH,NVA_MUSE_DATA_ROOT:root}});
-  const dir = JSON.parse(result).upload_directory;
+  execFileSync('sh',['scripts/muse-cli.sh','pages','adopt','my-car','my-data'],{env:{PATH:process.env.PATH,NVA_MUSE_DATA_ROOT:root}});
+  execFileSync('sh',['scripts/muse-cli.sh','pages','mobile'],{env:{PATH:process.env.PATH,NVA_MUSE_DATA_ROOT:root}});
+  const pageCommand=action=>JSON.parse(execFileSync('sh',['scripts/muse-cli.sh','pages',action],{env:{PATH:process.env.PATH,NVA_MUSE_DATA_ROOT:root}}));
+  const profile=pageCommand('custom-init');
+  writeFileSync(profile.file,JSON.stringify({version:1,name:'나의 차고',theme:'dark',charts:['battery','odometer','distance'],
+    layout:['health','stats','charts','usage','location','history'],logo:true}));
+  writeFileSync(join(root,'custom/assets/logo.png'),Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'));
+  const dir=pageCommand('update').upload_directory;
   const worker = (await import(pathToFileURL(join(dir,'_worker.js')))).default;
   const pem = readFileSync(join(dir,'.well-known/appspecific/com.tesla.3p.public-key.pem'),'utf8');
   const signingKey = readFileSync(join(root,'mobile-signing.pem'));
@@ -39,11 +45,22 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   const asset=await worker.fetch(new Request(site+'/.well-known/appspecific/com.tesla.3p.public-key.pem'),
     {ASSETS:{fetch:async()=>new Response(pem)}});
   assert.equal(asset.headers.get('X-NAALab-Release'),JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version);
+  assert.equal(asset.headers.get('X-NAALab-Custom'),pageCommand('custom-check').revision);
   assert.equal(await asset.text(),pem);
+  const radarPosts=[];
+  let failRemove=false;
   let redirectStatus=0;
-  let denied = true, posts = 0, lastClaim, lastReport;
+  let denied = true, posts = 0, lastClaim, lastReport, lastCapacity, lastStatistics;
   globalThis.fetch = async (url, options) => {
+    if(url==='https://naalab-radar.pages.dev/api/report'){
+      const data=JSON.parse(options.body);
+      radarPosts.push(data);
+      if(failRemove && data.action==='remove')return new Response(null,{status:503});
+      return Response.json({ok:true,...(data.action==='compare'?{comparison:{total:25,percent:64}}:{})});
+    }
     if (url.startsWith(site+'/')) {
+      if (url.endsWith('/statistics')) lastStatistics=options;
+      if (url.endsWith('/capacity')) lastCapacity=options;
       if (url.endsWith('/summary')) lastReport=options;
       if (url.endsWith('/receive')) lastClaim = options;
       const req=new Request(url,options);
@@ -144,6 +161,8 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   assert.match(english,/Estimated credit left/);
   assert.match(english,/회사차 &lt;1&gt;/);
   assert.match(english,/History retention/);
+  assert.match(english,/FSD version · Unknown/);
+  assert.match(english,/Community statistics · Off/);
   const publicLogin=await fetch(site+'/dashboard',{headers:{'Accept-Language':'fr'}});
   assert.match(await publicLogin.text(),/Sign in to vehicle history/);
   assert.match(exceeded,/할인 후 예상 청구액<\/span><b>\$0\.002/);
@@ -151,12 +170,21 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   db.exec("UPDATE usage_summary SET data=json_set(data,'$.month','2000-01')");
   assert.match(await (await dashboard('html')).text(),/이번 달 사용량을 기다리고/);
   assert.match(html,/72%/);
-  assert.match(html,/161 km/);
-  const records = await (await dashboard('json')).json();
-  assert.deepEqual(Object.keys(records[0]),['at','battery','charging','km']);
+  assert.match(html,/161 <em>km/);
+  assert.match(html,/value="csv"/);
+  assert.doesNotMatch(html,/value="json"|JSON 저장/);
+  assert.equal((await dashboard('json')).status,400);
+  const file=await dashboard('csv');
+  assert.match(file.headers.get('content-type'),/^text\/csv/);
+  assert.match(file.headers.get('content-disposition'),/attachment;.*\.csv"/);
+  const csvBytes=new Uint8Array(await file.arrayBuffer());
+  assert.deepEqual([...csvBytes.slice(0,3)],[239,187,191]);
+  const csvText=new TextDecoder().decode(csvBytes);
+  assert.match(csvText,/^기록 시각 \(KST\),배터리 잔량/);
+  assert.match(csvText,/\r\n\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,72,[^,]*,161,,,,미확인\r\n$/);
   store.setMeta('location:second',1);
   for (const [battery_level,charge_energy_added] of [[20,1],[60,29]]) {
-    store.appendLog('second',{battery_level,charge_energy_added,latitude:37.5,longitude:127,charging_state:'Charging',odometer:123});
+    store.appendLog('second',{battery_level,charge_energy_added,fsd_version:'14.2.3',firmware:'2026.44.3',latitude:37.5,longitude:127,charging_state:'Charging',odometer:123});
   }
   await uploadHistory(store,'second',signingKey);
   const multi = await (await dashboard('html')).text();
@@ -164,13 +192,87 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   assert.match(multi,/본사 모델 Y/);
   const pick=id=>dashboard('html',store.vehicleCode(id));
   assert.match(await (await pick('second')).text(),/출고 시 사용 가능 용량을 등록/);
+  const choice=(statistics,id='second',extra={},cookie=session,origin=site)=>fetch(site+'/dashboard',{
+    method:'POST',headers:{origin,cookie},body:new URLSearchParams({car:store.vehicleCode(id),statistics,...extra})});
+  const reconcile=(id='second')=>syncStatistics(store,id,signingKey);
+  const statKey='statistics:'+store.vehicleCode('second');
+  const backup=(id='second')=>db.prepare('SELECT uuid FROM statistics_opt_in WHERE car=?').get(store.vehicleCode(id))?.uuid;
+  assert.match(await (await pick('second')).text(),/<details open><summary>커뮤니티 통계 · 꺼짐/);
+  assert.equal((await choice('agree-v1','second',{},'')).status,403);
+  assert.equal((await choice('agree-v1','second',{},session,'https://other.invalid')).status,403);
+  assert.equal((await choice('agree-v1','unknown')).status,403);
+  assert.equal((await choice('agree-v1','second',{format:'csv'})).status,400);
+  assert.equal((await choice('on')).status,400);
+  assert.equal(backup(),undefined);
+  assert.deepEqual(await reconcile(),{participating:false,external_sharing:false});
+  assert.equal(backup(),undefined);
+  assert.match(await (await choice('off')).text(),/<details><summary>커뮤니티 통계 · 꺼짐/);
+  assert.doesNotMatch(await (await pick('second')).text(),/<details open><summary>커뮤니티 통계/);
+  assert.match(await (await choice('agree-v1')).text(),/ID 동기화 대기/);
+  assert.equal(backup(),null);
+  assert.deepEqual(await reconcile(),{participating:true,external_sharing:false});
+  const firstID=backup();
+  assert.match(firstID,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+  assert.equal(store.getSecret(statKey),firstID);
+  assert.equal((await fetch(site+'/statistics',lastStatistics)).status,409);
+  assert.equal((await fetch(site+'/statistics',{...lastStatistics,body:lastStatistics.body.replace('statistics-v1','statistics-v2')})).status,403);
+  assert.equal(backup('private-vehicle'),undefined);
+  assert.ok(!(await (await choice('agree-v1')).text()).includes(firstID));
+  assert.ok(!(await (await dashboard('csv',store.vehicleCode('second'))).text()).includes(firstID));
+  store.deleteSecret(statKey);
+  await reconcile();
+  assert.equal(store.getSecret(statKey),firstID);
+  await choice('agree-v1','private-vehicle');
+  await reconcile('private-vehicle');
+  assert.notEqual(backup('private-vehicle'),firstID);
+  const radar=(radar,fields={})=>fetch(site+'/dashboard',{method:'POST',headers:{origin:site,cookie:session},
+    body:new URLSearchParams({car:store.vehicleCode('second'),radar,...fields})});
+  const profileData={country:'KR',model:'Model Y',year:'2025'};
+  assert.equal((await radar('enable',profileData)).status,400);
+  await radar('compare');
+  assert.equal(radarPosts.length,0);
+  await radar('enable',{...profileData,permission:'radar-v1'});
+  assert.deepEqual(radarPosts[0],{...profileData,action:'publish',id:firstID,at:radarPosts[0].at,firmware:'2026.44.3',fsd:'14.2.3'});
+  assert.equal((await reconcile()).external_sharing,true);
+  assert.match(await (await radar('compare')).text(),/64%/);
+  failRemove=true;
+  await choice('off');
+  assert.equal(backup(),null);
+  assert.equal(radarPosts.at(-1).action,'remove');
+  const calls=radarPosts.length;
+  assert.match(await (await radar('publish')).text(),/삭제 대기/);
+  assert.equal(radarPosts.length,calls);
+  failRemove=false;
+  await radar('remove');
+  assert.equal(radarPosts.length,calls+1);
+  assert.equal((await reconcile()).participating,false);
+  assert.equal(store.getSecret(statKey),null);
+  await choice('agree-v1');
+  const capacity=(v,id='second')=>originalCapacity(store,id,signingKey,v);
+  assert.equal((await capacity()).original_usable_kwh,null);
+  for(const value of [0,1001,75.555,NaN]) await assert.rejects(capacity(value),/invalid_usable_kwh/);
+  await assert.rejects(capacity(75,'unknown-id'),/vehicle_not_found/);
+  assert.deepEqual(await capacity(75.5),{vehicle_id:'second',source:'D1',original_usable_kwh:75.5,created:true});
+  assert.ok(!lastCapacity.body.includes('second'));
+  assert.equal((await fetch(site+'/capacity',lastCapacity)).status,409);
+  assert.equal((await fetch(site+'/capacity',{...lastCapacity,body:lastCapacity.body.replace('75.5','71.5')})).status,403);
+  assert.equal((await capacity(84)).original_usable_kwh,75.5);
+  assert.equal((await capacity(undefined,'private-vehicle')).original_usable_kwh,null);
+  assert.match(await (await pick('second')).text(),/출고 용량 설정 · 75\.5 kWh/);
   const saved=await fetch(site+'/dashboard',{method:'POST',headers:{origin:site,cookie:session},
     body:new URLSearchParams({car:store.vehicleCode('second'),capacity:'80'})});
   assert.equal(saved.status,200);
+  assert.deepEqual(await capacity(75),{vehicle_id:'second',source:'D1',original_usable_kwh:80,created:false});
   const second=await (await pick('second')).text();
+  assert.match(second,/나의 차고/);
+  assert.match(second,/class="brand-logo"/);
+  assert.match(second,/class="readings"/);
+  assert.ok(second.indexOf('월별 배터리 컨디션')<second.indexOf('class="stats"'));
+  assert.doesNotMatch(await (await fetch(site+'/dashboard')).text(),/data:image|class="readings"/);
   assert.match(second,/88%/);
+  assert.match(second,/FSD 버전 · 14[.]2[.]3/);
   assert.match(second,/<svg class="months"/);
-  assert.equal(second.match(/<circle /g).length,1);
+  assert.equal(second.match(/<svg class="months"[\s\S]*?<\/svg>/)[0].match(/<circle /g).length,1);
   assert.doesNotMatch(second,/class="trend"/);
   assert.doesNotMatch(await (await pick('private-vehicle')).text(),/출고 시 80 kWh/);
   assert.match(second,/37.50000/);
@@ -221,7 +323,15 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   globalThis.fetch=normalFetch;
   await uploadHistory(store,'second',signingKey);
   assert.equal(store.logs('second',10).length,0);
-  const exportCar=async id=> (await dashboard('json',store.vehicleCode(id))).json();
+  assert.ok(backup());
+  assert.notEqual(backup(),firstID);
+  assert.equal(store.getSecret(statKey),backup());
+  await choice('off');
+  const exportCar=async id=>(await (await dashboard('csv',store.vehicleCode(id))).text()).trimEnd().split('\r\n').slice(1).map(row=>row.split(','));
+  assert.equal((await dashboard('csv')).status,400);
+  assert.deepEqual((await exportCar('second'))[0].slice(4),['1','37.5','127','14.2.3']);
+  const englishCSV=await fetch(site+'/dashboard',{method:'POST',headers:{origin:site,cookie:session,'Accept-Language':'en'},body:new URLSearchParams({format:'csv',car:store.vehicleCode('second')})});
+  assert.match(await englishCSV.text(),/^Recorded at \(KST\),Battery level .*Charging state/);
   assert.equal((await exportCar('second')).length,3);
   store.setMeta('location:second',null);
   globalThis.fetch=async()=>assert.fail('empty queue must not contact Pages');
@@ -229,7 +339,8 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   globalThis.fetch=normalFetch;
   store.appendLog('second',{battery_level:90});
   await uploadHistory(store,'second',signingKey);
-  assert.ok((await exportCar('second')).every(r=>!('lat' in r)));
+  assert.equal(store.getSecret(statKey),null);
+  assert.ok((await exportCar('second')).every(r=>r.length===8 && !r[5] && !r[6]));
   const old=Date.now()-2*365*86400000;
   const expired=Date.now()-6*365*86400000;
   db.prepare('INSERT INTO history VALUES (1,?,?)').run(old,JSON.stringify([{at:old,battery:20,km:0,charging:null}]));
@@ -258,7 +369,7 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   const post = (path,body,cookie='')=>fetch(site+path,{method:'POST',headers:{origin:site,cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
   const cookieOf = response=>response.headers.get('set-cookie').split(';')[0];
   assert.match(await (await fetch(site+'/dashboard')).text(),/차량 기록 로그인/);
-  const unauth = await fetch(site+'/dashboard',{method:'POST',headers:{origin:site},body:new URLSearchParams({format:'json'})});
+  const unauth = await fetch(site+'/dashboard',{method:'POST',headers:{origin:site},body:new URLSearchParams({format:'csv'})});
   assert.equal(unauth.status,403);
   assert.match(signedIn.headers.get('set-cookie'),/HttpOnly.*86400/);
   const registration=await post('/passkey',{action:'register',password:env.SETUP_PASSWORD},session);
@@ -280,7 +391,7 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   const registered=await post('/passkey',enrollment,session+'; '+cookieOf(registration));
   assert.equal(registered.status,303);
   await post('/logout',{},session);
-  assert.equal((await dashboard('json')).status,403);
+  assert.equal((await dashboard('csv')).status,403);
   const challenge=await post('/passkey',{action:'login'});
   const clientData=client((await challenge.json()).challenge,'webauthn.get');
   const assertion=Buffer.concat([rp,Buffer.from([5,0,0,0,1])]);

@@ -8,7 +8,6 @@ import {Store} from '../lib/store.js';
 import {Agent} from '../lib/agent.js';
 import {Fleet,DemoFleet} from '../lib/fleet.js';
 import {controlArgs} from '../lib/commands.js';
-import {listPlans,proposePlan,changePlan} from '../lib/reservations.js';
 import {draft,places} from '../lib/navigation.js';
 import {catalog,validate} from '../lib/tools.js';
 
@@ -25,7 +24,6 @@ function fixture(t,live=false) {
   store.putVehicle(car);
   return {agent,store,calls,advance:ms=>now+=ms};
 }
-const approve=(a,p)=>changePlan(a,'approve',p.id,{confirm:p.confirmation,'user-confirmed':true});
 const execute=(agent,r)=>agent.execute({request_id:r.request_id,confirmation:r.confirmation,user_confirmed:true});
 
 test('new commands validate values, bind temperature to approval and reject parameter substitution',async t=>{
@@ -48,55 +46,31 @@ test('new commands validate values, bind temperature to approval and reject para
   assert.equal(agent.history(vehicle).requests.length,5);
 });
 
-test('KST weekday approval runs only on due ticks, skips late slots and respects cancellation',async t=>{
-  const {agent,store,advance,calls}=fixture(t);
-  const args={vehicle,key:'a',command:'set_temps',value:'21',time:'07:30',days:'1,2,3,4,5'};
-  const plan=proposePlan(agent,args);
-  assert.throws(()=>changePlan(agent,'approve',plan.id,{confirm:plan.confirmation}),{code:'confirmation_required'});
-  assert.throws(()=>proposePlan(agent,{...args,time:'07:31'}),{code:'idempotency_conflict'});
-  assert.deepEqual(await agent.runDue(),[]);
-  const active=approve(agent,plan);
-  assert.equal(active.next_at,store.now()+60000);
-  advance(60000);
-  assert.equal((await agent.runDue())[0].status,'completed');
-  assert.deepEqual(await agent.runDue(),[]);
-  advance(86400000);
-  assert.equal((await agent.runDue())[0].status,'completed');
-  advance(86400000+300000);
-  assert.equal((await agent.runDue())[0].status,'missed');
-  changePlan(agent,'cancel',plan.id);
-  assert.equal(listPlans(store).length,0);
-  advance(86400000-300000);
-  assert.deepEqual(await agent.runDue(),[]);
-  assert.equal(calls.length,2);
+test('new installs have no control scheduler and immediate commands require approval',async t=>{
+  const {agent,store,calls}=fixture(t);
+  assert.equal(store.db.prepare("SELECT name FROM sqlite_master WHERE name='reservations'").get(),undefined);
+  assert.equal(agent.runDue,undefined);
+  const req=agent.request({vehicle_id:vehicle,command:'charge_start',idempotency_key:'charge'});
+  await assert.rejects(agent.execute({request_id:req.request_id,confirmation:req.confirmation}),{code:'confirmation_required'});
+  assert.equal(calls.length,0);
+  assert.equal((await execute(agent,req)).status,'completed');
 });
 
-test('one-time reservations deny access and navigation commands, never retry uncertain outcomes',async t=>{
-  const {agent,advance,calls}=fixture(t);
-  const opts={vehicle,at:'2026-12-14T07:30',key:'job'};
-  for (const command of ['door_unlock','door_lock','trunk_open','frunk_open','navigate','drive'])
-    assert.throws(()=>proposePlan(agent,{...opts,command}),{code:'command_not_schedulable'});
-  const p=proposePlan(agent,{...opts,command:'charge_start'});
-  approve(agent,p);
-  agent.fleet.command=async()=>{calls.push(1);throw Error();};
-  advance(60000);
-  assert.equal((await agent.runDue())[0].status,'unknown');
-  assert.deepEqual(await agent.runDue(),[]);
-  assert.equal(calls.length,1);
-});
-
-test('uncertain recurring command pauses before the next weekday',async t=>{
-  const {agent,store,advance}=fixture(t);
-  const p=proposePlan(agent,{vehicle,key:'repeat',command:'charge_start',time:'07:30',days:'1,2'});
-  approve(agent,p);
-  agent.fleet.command=async()=>{throw Error();};
-  advance(60000);
-  assert.equal((await agent.runDue())[0].status,'unknown');
-  assert.equal(listPlans(store)[0].status,'paused');
-  advance(86400000);
-  assert.deepEqual(await agent.runDue(),[]);
-  changePlan(agent,'cancel',p.id);
-  assert.deepEqual(listPlans(store),[]);
+test('upgrade retires old plans without erasing history or changing collection settings',t=>{
+  const directory=mkdtempSync(join(tmpdir(),'nva-upgrade-'));
+  t.after(()=>rmSync(directory,{recursive:true,force:true}));
+  const options={directory,demo:true,key:randomBytes(32).toString('base64')};
+  const old=new Store(options);
+  old.setMeta('schedule',{enabled:true,vehicles:[vehicle],read_minutes:1440});
+  old.db.exec("CREATE TABLE reservations(status TEXT,next_at INTEGER); INSERT INTO reservations VALUES ('active',1),('pending',2),('paused',3),('finished',NULL)");
+  old.close();
+  for(let i=0;i<2;i++){
+    const store=new Store(options);
+    assert.deepEqual(store.db.prepare('SELECT status,next_at FROM reservations ORDER BY rowid').all().map(r=>[r.status,r.next_at]),
+      [['cancelled',null],['cancelled',null],['cancelled',null],['finished',null]]);
+    assert.deepEqual(store.getMeta('schedule'),{enabled:true,vehicles:[vehicle],read_minutes:1440});
+    store.close();
+  }
 });
 
 test('ordered route drafts require all place IDs, freeze approval and encrypt live destinations',async t=>{

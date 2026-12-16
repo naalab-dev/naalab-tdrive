@@ -1,4 +1,8 @@
-# NAALab Drive 0.6.2 · Muse installation guide / 뮤즈 설치 가이드
+# NAALab Drive 0.6.10 · Muse installation guide / 뮤즈 설치 가이드
+
+[Free for personal and internal use](LICENSE.md) · Third-party fees may apply.
+
+`https://github.com/naalab-dev/naalab-tdrive.git`
 
 [한국어 전체 절차와 요청 문구](MUSE_INSTALL_KO.md) · [English instructions and prompts](MUSE_INSTALL_EN.md) · [Safety rules](AGENTS.md)
 
@@ -16,7 +20,7 @@ Fresh installs automatically derive the vault key from the VM signing key by def
 2. 이전 설치를 확인한다. 기본 관리 경로는 XDG_DATA_HOME 또는 `$HOME/.local/share` 아래 naalab-drive다. 사용자 지정 NVA_INSTALL_ROOT는 그대로 유지한다. 기존 ZIP 설치라면 이전 호스트 예약과 설정에서 NVA_MUSE_DATA_ROOT 절대 경로를 찾아 지정한다. 기존 경로와 키가 불확실하면 중단한다. 이전 이름 정보만 빠진 경우 한국어 안내의 pages adopt 절차를 따른다.
 3. 공식 Cloudflare OAuth MCP에서 대상 계정을 확인한다. 저장소 루트에서 `sh install.sh --account "$ACCOUNT_ID"`를 한 번 실행한다. 신규 설치와 업데이트가 자동 구분된다. 이미 관리형 설치라면 `sh update.sh --check`로 버전을 확인하고 `sh update.sh`를 사용해도 된다. 로컬 전용 설치는 `--local`을 사용하고 Pages 미배포를 구분해 보고한다.
 4. 아래 결과 처리 표를 따른다. 신규 설치의 Production 비밀 설정과 Tesla 인증은 [한국어 안내](MUSE_INSTALL_KO.md)를 따른다. 기존 프로젝트를 다시 생성하거나 기존 정상 인증을 반복하지 않는다. 비밀값은 채팅으로 요청하지 않는다.
-5. 활성화된 결과의 cli 경로를 계속 사용한다. 기존 예약 작업은 실행 경로만 한 번 교체하고 주기, 데이터, 보관 키, 차량 선택과 승인 설정을 보존한다. 새 예약은 사용자가 명시적으로 선택한 차량에만 설정한다. 즉시 제어는 차량·동작·값·만료 시각을 매번 확인한다. 공조·충전 예약만 최초 승인 후 실행한다. 경로는 말한 순서대로 마지막 장소를 목적지로 삼고 전체 경로를 확인한다. MUSE_INSTALL_KO.md를 따른다.
+5. 활성화된 결과의 cli 경로를 계속 사용한다. 기존 예약 작업은 실행 경로만 한 번 교체하고 주기, 데이터, 보관 키, 차량 선택과 승인 설정을 보존한다. 새 예약은 사용자가 명시적으로 선택한 차량에만 설정한다. 즉시 제어는 차량·동작·값·만료 시각을 매번 확인한다. 차량 제어 예약은 지원하지 않는다. AI는 알림만 예약하고 실행 시 사용자 승인을 받는다. 경로는 말한 순서대로 마지막 장소를 목적지로 삼고 전체 경로를 확인한다. MUSE_INSTALL_KO.md를 따른다.
 6. 설치 버전, 운영 도메인, 공개 키 및 로그인 화면 확인 결과, 기존 인증·예약 유지 여부와 미검증 항목을 보고한다. 오류가 나면 아래 복구 절차를 사용한다.
 
 ## Git URL · English agent instructions
@@ -25,7 +29,7 @@ Fresh installs automatically derive the vault key from the VM signing key by def
 2. Find the prior installation under naalab-drive in XDG_DATA_HOME or `$HOME/.local/share`, or preserve the existing NVA_INSTALL_ROOT. For older ZIP installations set NVA_MUSE_DATA_ROOT to the original data directory from host settings or the existing job. Stop if the original path or keys cannot be identified. See the [English guide](MUSE_INSTALL_EN.md) for missing resource names.
 3. Use the official Cloudflare OAuth MCP to identify the account. Run `sh install.sh --account "$ACCOUNT_ID"` once for either install or upgrade. A managed installation can also run `sh update.sh --check` followed by `sh update.sh`. Use --local only for VM-only installation.
 4. Handle the result below, then follow the phone setup guide for first-time secrets and Tesla OAuth. Skip reauthorization for a working connection. Never request secrets in chat.
-5. Use the stable cli path returned after activation. Migrate an existing scheduler command once, keeping the existing data, vault key, selections and intervals. Schedule only owner-selected vehicles. Confirm each immediate command independently. Only approved climate and charging reservations run unattended. Preserve spoken stop order with the last stop as destination. Follow MUSE_INSTALL_EN.md.
+5. Use the stable cli path returned after activation. Migrate an existing scheduler command once, keeping the existing data, vault key, selections and intervals. Schedule only owner-selected vehicles. Confirm each immediate command independently. Only schedule reminders for future controls. Require fresh approval when due. Preserve spoken stop order with the last stop as destination. Follow MUSE_INSTALL_EN.md.
 6. Report the version, domain, public key check, login screen, authorization and scheduler status. Clearly state unverified items.
 
 ## 실행 결과 / Installer result
@@ -53,3 +57,53 @@ Relay `budget.notification` privately and run `live budget ack NOTICE_ID` only a
 
 **오프라인 조회와 변경 기록** · 기본 조회는 VM에 있는 마지막 상태만 읽는다. 사용자가 새 조회를 요청하거나 선택 차량의 수집 시간이 되면 온라인은 실시간 조회를 사용하고, 오프라인·절전 차량은 [Tesla 마지막 보고 데이터](https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-endpoints)의 `vehicle_data_cached`를 조회한다. 실시간 요청 중 HTTP 408이 발생해도 예산이 허용하면 캐시를 한 번 조회한다. 잠든 차를 깨우지 않는다. 뮤즈는 마지막 보고 시각을 함께 안내한다. Pages 기록 항목의 변경분과 전송 실패분만 동기화한다.
 **Offline reads and change tracking.** Default reads stay local. Requested refreshes and scheduled reads for selected vehicles use live data when online and Tesla's [vehicle_data_cached](https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-endpoints) when offline or asleep. A live HTTP 408 also triggers one cached request if budget permits. Never wake a vehicle. Report field timestamps and data source. Sync only changes and unacknowledged records.
+
+## Pages 개인화 / Personalization
+
+사용자가 직접 지정한 공개 표시 이름은 `pages custom-name`으로 변경한다. 개인 디자인은 `pages custom-init`이 알려준 파일에서만 편집한다. 기존 custom 폴더를 유지하고 `pages custom-check` 후 설치 안내의 기존 사이트 재배포 절차를 따른다. 이름을 임의로 정하지 않는다.
+
+Use pages custom-name only for an explicitly chosen public display name. Edit presentation in the file returned by pages custom-init. Preserve custom on upgrades. Run pages custom-check and follow the existing-site deployment and verification steps in MUSE_INSTALL_EN.md.
+
+## Original battery capacity
+
+설치 또는 업데이트 검증 후 사용자가 선택한 차량별로 뮤즈가 연식·모델·트림·판매 지역에 맞는 출고 시 **사용 가능 용량**(kWh)을 찾아 빈 항목에만 한 번 등록합니다. Pages에서 차량을 선택하고 **출고 용량 설정**을 열면 언제든 수정할 수 있습니다. 수정한 기준값은 과거 월별 컨디션에도 적용되며 충전 기록은 유지됩니다.
+
+After verifying the installation or update, Muse looks up the original **usable capacity** in kWh for each selected vehicle by model year, model, trim and market. It only fills an empty value once. Choose the vehicle in Pages and open **Set original capacity** to edit it anytime. The new baseline applies to past monthly estimates without changing charge records.
+
+## 차량별 커뮤니티 통계 참여
+
+개인 Pages에 로그인하고 기록이 있는 차량을 선택하면 **커뮤니티 통계**에서 참여 여부를 묻습니다. 기본은 꺼짐입니다. 응답하지 않아도 기존 기능은 그대로 사용할 수 있습니다. **참여하지 않음**을 선택하면 질문이 접히고, 나중에 다시 열어 선택을 바꿀 수 있습니다. **동의하고 이 차량만 참여**를 누른 차량만 다음 기록 동기화 때 뮤즈 VM이 무작위 UUID v4를 만들고 개인 D1에 백업합니다. Radar 외부 전송은 별도 동의 후에만 가능합니다.
+
+## Community statistics by vehicle
+
+Sign into personal Pages and select a vehicle with readings. **Community statistics** asks whether to participate. Participation is off by default. Skipping has no effect on existing features. **Do not participate** collapses the question until you reopen it. Only **Agree and opt in this vehicle** enables the selected vehicle. On the next history upload, the Muse VM creates a random UUID v4 and backs it up in personal D1. External Radar sharing requires a second, explicit opt-in.
+
+## FSD 버전 표시
+
+기존 온라인 조회와 Tesla 캐시 조회 응답에 FSD 버전이 명시된 경우에만 사용합니다. 뮤즈는 기존 `live snapshot --vehicle ID`의 `state.fsd_version`과 관측 출처 및 시각을 확인합니다. 값이 없거나 유효하지 않으면 **미확인**으로 답합니다. 로컬 대체 결과는 마지막 관측값으로 구분합니다. 차량 펌웨어로 추정하거나 FSD 구매·사용 여부를 판단하지 않습니다.
+
+개인 Pages에 로그인한 후 차량을 선택하면 최신 동기화 기록의 FSD 버전이 표시됩니다. CSV 마지막 열에도 기록별로 표시합니다. 새 조회에서 값이 사라지면 미확인으로 변경하며 과거 기록은 그대로 유지합니다. 일반 조회에서 제공되지 않을 수 있습니다. 별도 Tesla 요청이나 Fleet Telemetry 서버는 필요하지 않습니다.
+
+## FSD version
+
+Read only an explicit FSD software version from existing live or Tesla cached responses. In Muse, use `state.fsd_version` from `live snapshot --vehicle ID`, include source and observation time, and report **Unknown** for missing or invalid values. Label local fallback as last observed. Never infer a version, purchase or usage from vehicle firmware.
+
+Personal Pages shows the selected vehicle’s latest synced reading and appends FSD version to each CSV row. A fresh reading without a version shows Unknown while older readings are preserved. Standard polling may never provide this field. No additional Tesla calls or Fleet Telemetry server are needed.
+
+## Radar 외부 전송과 버전 비교
+
+1. 기존 개인 Pages와 VM을 모두 0.6.10로 업데이트하고 설정과 인증을 검증합니다. 통합 사이트는 별도 운영하므로 뮤즈가 배포하거나 개인 D1을 통합 사이트에 연결하지 않습니다. 기존 참여자도 외부 전송은 꺼진 상태로 시작합니다.
+2. 소유자가 개인 Pages에서 차량을 선택하고 **커뮤니티 통계** 참여를 선택합니다. ID 대기 중에는 다음 기록 업로드를 기다리거나 뮤즈에 해당 차량의 통계 설정 동기화를 요청한 후 다시 엽니다.
+3. 소유자가 **Radar 외부 통계 참여**에서 모델·연식·국가 코드(한국은 KR)를 확인하고 동의 체크 후 **Radar 전송 시작**을 누릅니다. 뮤즈가 대신 동의하지 않습니다. 거절해도 개인 기능은 모두 유지됩니다.
+4. 개인 Pages가 현재 최신 기록과 이후 기록 업로드 때 랜덤 ID, 모델, 연식, 국가, 펌웨어와 FSD 버전을 [Radar](https://naalab-radar.pages.dev)에 보냅니다. 별도 무작위 인증키를 사용합니다. VIN, 차량명, 좌표, 주행·충전 기록, Tesla 인증정보는 보내지 않습니다. Radar에는 ID와 인증키 해시, 최신 신고와 수신·버전 상승 관측 시각이 저장됩니다. 전송 대기 시 최신 기록 다시 전송을 선택합니다. 추가 Tesla 조회는 없습니다.
+5. **내 차량 버전 비교**는 외부 참여 차량만 사용합니다. 동일 국가·모델·연식의 다른 참여 차량 중 버전이 확인된 차량이 20대 이상이면 더 높은 버전 비율과 표본 수를 표시합니다. 비교 결과는 배포 확률이나 예정일이 아닙니다. 공개 레이더는 최초 등록을 제외하고 가장 최근에 상승한 현재 버전을 기준으로 7일·30일간 차량 수를 집계합니다.
+6. **참여 철회 및 ID 삭제**로 전송을 멈추고 원격 기록을 삭제합니다. 실패하면 개인 D1에 삭제용 연결이 남으므로 **삭제 재시도** 후 해제합니다. 개인 운행 기록은 보존합니다. 재참여하면 새 ID가 생성됩니다. Radar는 90일 미수신 기록과 5분이 지난 재전송 방지용 해시를 다음 공개 통계 조회 때 정리합니다. 랜덤 ID는 동일 참여 건을 연결할 수 있으므로 익명성을 보장하지 않습니다.
+
+## Optional Radar sharing and comparison
+
+1. Verify both the VM and personal Pages update to 0.6.10. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
+3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
+4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.
+5. Compare my version is for active external participants only. A percentage and sample size require at least 20 other vehicles of the same country, model and year with known firmware. Do not interpret this as eligibility, timing or probability. Public 7 and 30 day charts count observed increases to the current version, excluding first registrations.
+6. Withdraw and delete ID stops sharing and requests remote deletion. A failed deletion retains the private link for Retry deletion. Confirm removal before disconnecting. Personal driving history stays intact. Rejoining uses a new ID. Inactive reports expire after 90 days and replay protection hashes after five minutes, cleaned on the next public stats read. Treat IDs as linkable pseudonyms.

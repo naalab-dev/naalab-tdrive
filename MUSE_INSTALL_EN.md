@@ -1,4 +1,8 @@
-# NAALab Drive 0.6.2 · Muse VM installation
+# NAALab Drive 0.6.10 · Muse VM installation
+
+[Free for personal and internal use](LICENSE.md) · Third-party fees may apply.
+
+`https://github.com/naalab-dev/naalab-tdrive.git`
 
 [Agent guide](agent.md) · [한국어](MUSE_INSTALL_KO.md)
 
@@ -78,7 +82,7 @@ Validation failures keep the running version intact. A failed post-switch check 
 
 **First installation**
 
-> Use default automatic VM signing key derivation and verify vault status without displaying keys. Install NAALab Drive from this ZIP in my personal VM. Read AGENTS.md and agent.md and run node bin/nva.js doctor first. Use the official Cloudflare OAuth MCP and pages mcp-new to create my randomly named Pages project and D1, bind DB, deploy and verify the public key. Tell me when I need to approve OAuth or enter secrets on my phone. Never ask me for secrets or callback URLs in chat. Keep passkeys optional. Verify that records and JSON require login. Start mobile pairing and pick up the result when I ask. List vehicles by name and last six VIN characters. Only schedule vehicles I explicitly select. Default to daily reads and daily uploads, unlimited D1 retention and location off. Require explicit approval for each immediate command and at creation of each climate or charging reservation.
+> Use default automatic VM signing key derivation and verify vault status without displaying keys. Install NAALab Drive from this ZIP in my personal VM. Read AGENTS.md and agent.md and run node bin/nva.js doctor first. Use the official Cloudflare OAuth MCP and pages mcp-new to create my randomly named Pages project and D1, bind DB, deploy and verify the public key. Tell me when I need to approve OAuth or enter secrets on my phone. Never ask me for secrets or callback URLs in chat. Keep passkeys optional. Verify that records and CSV require login. Start mobile pairing and pick up the result when I ask. List vehicles by name and last six VIN characters. Only schedule vehicles I explicitly select. Default to daily reads and daily uploads, unlimited D1 retention and location off. Require explicit approval for every vehicle command at execution time.
 
 ## 1. Prepare the private VM
 
@@ -137,7 +141,7 @@ An unconfigured site can return a setup-required page until secrets are saved. S
 | SETUP_PASSWORD | Secret | Separate random password of at least 20 characters |
 | NVA_PASSKEYS | Optional variable | Omit to allow optional enrollment, or use off |
 
-After saving, repeat mcp-update and deployment verification. Visit /dashboard in a private browser. Verify login is required before viewing records or exporting JSON. Keep cookies and passwords on the phone. Sessions last up to 24 hours. Logout revokes the session. Five failed attempts from the same IP trigger a 15-minute lockout.
+After saving, repeat mcp-update and deployment verification. Visit /dashboard in a private browser. Verify login is required before viewing records or exporting CSV. Keep cookies and passwords on the phone. Sessions last up to 24 hours. Logout revokes the session. Five failed attempts from the same IP trigger a 15-minute lockout.
 
 For a passkey, sign in, open login settings, confirm the administrator password and register this device. One passkey is supported per site. Remove it in settings before replacing it. Changing SETUP_PASSWORD requires redeployment, a new login and new passkey enrollment. The dashboard uses Korean or English according to browser preferences.
 
@@ -174,7 +178,7 @@ sh "$NVA_CLI" live schedule status
 
 Use `--vehicles ID1,ID2` instead of --vehicle for a group. Default read and sync intervals are independently 1,440 minutes. Each accepts an integer from 60 to 43,200. For example, use `live schedule defaults --read-minutes 120 --sync-minutes 360` for two-hour reads and six-hour uploads. Omitted values are preserved. Changing defaults updates an active plan without enabling a stopped plan.
 
-Use the documented host scheduler to run the same absolute CLI path with `live schedule tick` and the configured vault backend. Use the greatest common divisor of the two intervals in minutes or a finer timer. Only due work runs. A resumed VM processes missed work once. Sleeping vehicles are never awakened. If scheduling is unavailable, report that the saved plan is inactive. Use `live schedule stop` for collection only. Keep the host timer if control reservations remain.
+Use the documented host scheduler to run the same absolute CLI path with `live schedule tick` and the configured vault backend. Use the greatest common divisor of the two intervals in minutes or a finer timer. Only due work runs. A resumed VM processes missed work once. Sleeping vehicles are never awakened. If scheduling is unavailable, report that the saved plan is inactive. Use `live schedule stop` for collection only. Do not set a vehicle control timer.
 
 **Offline reads and change tracking.** Default reads stay local. Requested refreshes and scheduled reads for selected vehicles use live data when online and Tesla's [vehicle_data_cached](https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-endpoints) when offline or asleep. A live HTTP 408 also triggers one cached request if budget permits. Never wake a vehicle.
 
@@ -203,7 +207,7 @@ Pages follows the browser preference for Korean or English and falls back to Eng
 
 ### Personal D1 summaries
 
-1. Complete Tesla pairing or update both the VM and existing Pages deployment to 0.6.2. Summaries are available for all connected vehicles without a per-vehicle setup step. Earlier per-vehicle permissions no longer apply. Dashboard access and JSON exports still require login.
+1. Complete Tesla pairing or update both the VM and existing Pages deployment to 0.6.10. Summaries are available for all connected vehicles without a per-vehicle setup step. Earlier per-vehicle permissions no longer apply. Dashboard access and CSV exports still require login.
 2. Ask Muse to summarize this month for a named vehicle. Resolve the vehicle from cache and run `sh "$NVA_CLI" live summary --vehicle VEHICLE_ID`. Optionally add `--from 2026-01-01 --to 2026-01-31`. Dates are inclusive in Korea time, up to 366 days. The default range is month to date.
 3. Report sample count, first and last observation times, odometer difference, first, last, minimum and maximum battery levels and charging observations. Do not infer the number of charging sessions from observations. Missing values mean insufficient data. This request returns no locations, VINs or raw records and makes no Tesla API calls.
 
@@ -211,9 +215,17 @@ Each signed request is valid once for 60 seconds. The VM signature covers the ve
 
 ## 6. History, retention and controls
 
-Cloudflare D1 stores the history. Pages provides the authenticated dashboard. The VM sends pending logs in batches of up to 500 and deletes only acknowledged entries. Failed or mismatched responses leave the batch queued. Retries are deduplicated. Settings, credentials and a location-free last status remain on the VM. Local logs and export cover the pending queue. Use Save JSON on Pages for retained history. Existing D1 snapshots migrate on first access or sync.
+Cloudflare D1 stores the history. Pages provides the authenticated dashboard. The VM sends pending logs in batches of up to 500 and deletes only acknowledged entries. Failed or mismatched responses leave the batch queued. Retries are deduplicated. Settings, credentials and a location-free last status remain on the VM. Local logs and export cover the pending queue. Use Download CSV on Pages for retained history. Existing D1 snapshots migrate on first access or sync.
 
 On the dashboard choose History retention and select 1년 (one year), 5년 (five years) or 무제한 (unlimited, default) for all vehicles. Confirm before saving. Expired records are removed immediately on save and subsequently on authenticated history access or sync, using Korea time. Late arrivals outside the window are acknowledged as expired. There is no separate purge timer. Extending the window cannot restore removed records. Cloudflare storage limits and charges still apply.
+
+### Original battery capacity per vehicle
+
+After verifying the installation or update, Muse looks up the original **usable capacity** in kWh for each selected vehicle by model year, model, trim and market. It only fills an empty value once. Choose the vehicle in Pages and open **Set original capacity** to edit it anytime. The new baseline applies to past monthly estimates without changing charge records.
+
+1. Use the cached vehicle ID. Run `sh "$NVA_CLI" live capacity status --vehicle "$ID"` first. Stop for this vehicle on error or if `original_usable_kwh` is non-null. Never access D1 directly as a fallback.
+2. Only for an empty value, match owner-confirmed specifications to a reliable published source for usable kWh when new. Never infer trim from a nickname or use gross capacity. Search only by non-identifying specifications, never VIN, vehicle ID, name or location. If variants differ or evidence is missing, ask for the missing detail or usable kWh and leave it blank until resolved.
+3. Run `sh "$NVA_CLI" live capacity init --vehicle "$ID" --kwh "$KWH"` with the verified number (up to two decimal places). Report the saved value and source to the owner. If `created` is false, retain the returned value. Never request Tesla specs, refresh the vehicle or add AI work to scheduled ticks for this step.
 
 Select vehicles by name or pages_code for duplicate names. The table shows the latest 24 samples. Enter original usable battery capacity in kWh under Set original capacity. The chart displays the last 12 months with missing months omitted. Each point compares the monthly median inferred capacity for observed charge increases of at least 20 percentage points against original capacity. Losses may push estimates above 100%. This is not an official battery diagnosis.
 
@@ -222,7 +234,7 @@ Select vehicles by name or pages_code for duplicate names. The table shows the l
 
 ## Vehicle control and ordered navigation
 
-Control defaults to off. Only enable `NVA_ENABLE_COMMANDS=1` on the owner's request with host-enforced approval. Set `NVA_CONTROL_VEHICLES` to comma-separated approved IDs. Expanded commands require this list and it restricts existing commands when present. Renew mobile consent for vehicle and charging scopes if needed. Warn before reauthorization or logout because both cancel reservations. Check collection settings after reconnecting. Pages passkey login remains independent.
+Control defaults to off. Only enable `NVA_ENABLE_COMMANDS=1` on the owner's request with host-enforced approval. Set `NVA_CONTROL_VEHICLES` to comma-separated approved IDs. Expanded commands require this list and it restricts existing commands when present. Renew mobile consent for vehicle and charging scopes if needed. Check collection settings after reconnecting. Pages passkey login remains independent.
 
 Prefix all examples with `sh "$NVA_CLI" live`. Replace placeholders, keep a stable KEY per request and pass user text as separate arguments.
 
@@ -246,10 +258,62 @@ Keep spoken order. “Seoul Station”, “then Daejeon Station”, “finish at
 2. [Navigation requests](https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-commands#navigation-waypoints-request) require verified Google Maps place IDs for every stop including single destinations. Use an authorized Maps connector or, with privately configured `NVA_GOOGLE_PLACES_KEY`, run `route search --destination "Seoul Station"`. Obtain permission first since [Google Places](https://developers.google.com/maps/documentation/places/web-service/text-search) receives the query and may bill for it. On no_match ask for details. For choose_candidate show numbered names and addresses and wait for selection before creating a request. For review_candidate check for a mismatch, then show the address at approval. Single refId transmission is unverified on real vehicles. Never retry with raw text. Never guess IDs. Keep the draft if resolution is unavailable.
 3. Supply `--place-id PLACE_ID` on add or use `route resolve --vehicle ID --index 1 --place-id PLACE_ID --destination "Verified place and address"`. Freeze with `route request --vehicle ID --key KEY` and follow immediate confirmation above. Edits do not modify frozen requests. Cancel obsolete requests. After sending, confirm a new complete route for changes. In-place editing of an active trip is unsupported. Keep results private.
 
-### Climate and charging reservations only
+### Version 0.6.3 and AI reminders
 
-Use `reservation request --vehicle ID --command auto_conditioning_start --time 07:30 --days 1,2,3,4,5 --key KEY` for weekdays (KST, Monday 1 through Sunday 7). Replace time and days with a future `--at 2027-01-15T07:30` for one occurrence. Only the six climate and charging commands above qualify, with identical value limits.
+Warn before upgrading that VM vehicle control plans will be cancelled. Wait for any in-flight old task to finish. Opening the existing database in this version cancels active, pending and paused control plans while retaining history. Rollback will not reactivate them. Vehicle-native schedules are untouched. Keep the existing single timer on the new CLI for collection and sync only, preserving both intervals.
 
-Show vehicle, action, value, time, recurrence until cancellation and five-minute approval expiry. Only after owner approval run `reservation approve PLAN_ID --confirm FINGERPRINT --user-confirmed`. No second prompt at run time. Use `reservation list` and `reservation cancel PLAN_ID`. Changes require cancellation and fresh approval.
+Future requests can use host reminders where supported. When reminded, create a fresh immediate request and show the vehicle, action, value and expiry for explicit approval. Never reuse earlier consent or automate confirmation. Do not automatically migrate plans to host reminders.
 
-Adjust the existing single `schedule tick` timer to every minute with identical configuration. Collection and upload intervals stay independent. `schedule stop` only stops collection and sync. Report unsupported host scheduling. Occurrences at least five minutes late are skipped. An interruption or uncertain result leaves the plan paused. Verify vehicle state and ask before replacing it. Real vehicle and Muse operation still require validation.
+## Personalizing Pages through Muse
+
+> Set my display name to “River Garage”, follow my device theme, put battery level and mileage first and add a battery level chart. Preserve other settings, redeploy my existing Pages site and verify the change.
+
+The name is visible before login. Never infer it from account, vehicle or VIN data. The default is My Garage in English and 내 차고 in Korean. A chosen name stays unchanged in both languages. Keep © NAALab in the footer. Leave the Tesla developer app, domain, Pages project, D1 name and passkey RP ID untouched.
+
+1. Confirm the original permanent data path. Preserve and back up its custom directory across Git and ZIP updates. Never edit the signed release, templates or generated upload directory. Initialize after site settings exist.
+2. For a name alone use `sh "$NVA_CLI" pages custom-name "River Garage"` with one literal argument (1–42 characters). Other settings are preserved. For design changes use `sh "$NVA_CLI" pages custom-init`. It returns the private custom/pages.json path without overwriting it. Edit only requested fields. Example configuration follows.
+
+```json
+{"version":1,"name":"River Garage","theme":"auto","accent":"#19766b","width":520,"layout":["stats","health","charts","history","usage","location"],"charts":["battery","distance"],"logo":false}
+```
+
+Use null for the localized default name. Choose light, dark or auto, a six-digit HEX accent and a maximum width of 400–1100 px. Reorder all six layout IDs exactly once. Location consent is unchanged. Optional charts use the last 24 samples. Choose battery, distance (the difference between consecutive odometer readings, not individual trips), odometer or an empty array. With logo true supply an owner-authorized custom/assets/logo.png up to 64 KiB and 1024 px per side. It appears on the signed-in dashboard with records. Never put secrets or external URLs in settings. Arbitrary HTML, CSS, scripts and extra files are not deployed.
+
+3. Run `sh "$NVA_CLI" pages custom-check` and note revision. On failure stop and restore the affected settings. Even at the same version create a fresh plan with `sh "$NVA_CLI" pages mcp-update "$ACCOUNT_ID"`. Follow the full official MCP preflight, deploy, mcp-status, settings and receipt checks above. Freeze edits during deployment. Match custom_revision from `sh "$NVA_CLI" pages check-update "$DOMAIN"` against revision and check both languages and login protection. To revert, restore the personal backup and redeploy with fresh checks.
+
+### Default dashboard and CSV
+
+The dashboard leads with battery level and mileage, then monthly health, recent readings and API credit. Light and dark mode follow the device. The original 0.6.4 starter combination of layout, accent, width and light theme adopts the new defaults. Other personalized layouts and explicit themes remain intact. Use theme auto to follow the device on a customized installation.
+
+Sign in, select the vehicle and apply the selection before downloading CSV. The table shows three recent readings with up to 24 available when expanded. Download CSV includes all retained D1 samples for the displayed vehicle, oldest first, in UTF-8 with BOM. Columns include KST timestamp, battery percentage, charging state, odometer, charge added, latitude and longitude. Missing data stays blank. Keep location exports private. No Tesla refresh is needed.
+
+## Community statistics by vehicle
+
+Sign into personal Pages and select a vehicle with readings. **Community statistics** asks whether to participate. Participation is off by default. Skipping has no effect on existing features. **Do not participate** collapses the question until you reopen it. Only **Agree and opt in this vehicle** enables the selected vehicle. On the next history upload, the Muse VM creates a random UUID v4 and backs it up in personal D1. External Radar sharing requires a second, explicit opt-in.
+
+After installation or upgrade, direct the owner to the choice in personal Pages. Never opt in on their behalf or enroll existing vehicles in bulk. Never ask for or display identifiers or keys.
+
+If no new readings are available or the owner wants an immediate change, resolve the selected vehicle from cache and run the following on request.
+
+```sh
+sh "$NVA_CLI" live statistics sync --vehicle "$ID"
+```
+
+- This signed request mirrors the personal Pages choice. It cannot enable participation. It makes no Tesla call, uploads no readings and needs no additional timer. Report only the participation flag. external_sharing reflects separate consent. For `sync_pending`, verify the existing connection and repeat this command.
+- Personal D1 stores the pseudonymous vehicle code, consent time and random ID in `statistics_opt_in`. The VM stores the ID encrypted. Treat IDs as pseudonyms. Preserve D1, the original vault key used for vehicle codes, the VM signing key and pairing. With the same vehicle code this command restores a missing local ID from D1. Independent installations or changed keys cannot guarantee deduplication.
+- **Withdraw and delete ID** clears the D1 ID and consent time immediately, retaining the declined preference. The next successful history upload or the command above removes the VM copy. Sync immediately before disabling collection or disconnecting the vehicle. Rejoining creates a new ID. Reading retention is independent of participation.
+
+## FSD version
+
+Read only an explicit FSD software version from existing live or Tesla cached responses. In Muse, use `state.fsd_version` from `live snapshot --vehicle ID`, include source and observation time, and report **Unknown** for missing or invalid values. Label local fallback as last observed. Never infer a version, purchase or usage from vehicle firmware.
+
+Personal Pages shows the selected vehicle’s latest synced reading and appends FSD version to each CSV row. A fresh reading without a version shows Unknown while older readings are preserved. Standard polling may never provide this field. No additional Tesla calls or Fleet Telemetry server are needed.
+
+## Optional Radar sharing and comparison
+
+1. Verify both the VM and personal Pages update to 0.6.10. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
+3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
+4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.
+5. Compare my version is for active external participants only. A percentage and sample size require at least 20 other vehicles of the same country, model and year with known firmware. Do not interpret this as eligibility, timing or probability. Public 7 and 30 day charts count observed increases to the current version, excluding first registrations.
+6. Withdraw and delete ID stops sharing and requests remote deletion. A failed deletion retains the private link for Retry deletion. Confirm removal before disconnecting. Personal driving history stays intact. Rejoining uses a new ID. Inactive reports expire after 90 days and replay protection hashes after five minutes, cleaned on the next public stats read. Treat IDs as linkable pseudonyms.

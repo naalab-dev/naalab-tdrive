@@ -93,8 +93,8 @@ test('OAuth rejects secret-bearing failures without echoing provider output', as
 test('cached reads make no network calls, snapshots persist and exclude location or tokens', async t => {
   let reads = 0; const fleet = new DemoFleet(); fleet.snapshot = async () => { reads++; return { battery_level: 72, latitude: 10, token: 'secret', nested: { private: true } }; };
   const f = await seeded(t, { fleet });
-  const read = await f.agent.snapshot({ vehicle_id: 'demo-model3' }); assert.deepEqual(read.state, { battery_level: 72 }); assert.equal(reads, 1);
-  assert.deepEqual(f.agent.logs({ vehicle_id: 'demo-model3' }).logs[0].state, { battery_level: 72 });
+  const read = await f.agent.snapshot({ vehicle_id: 'demo-model3' }); assert.deepEqual(read.state, { battery_level: 72, fsd_version:null }); assert.equal(reads, 1);
+  assert.deepEqual(f.agent.logs({ vehicle_id: 'demo-model3' }).logs[0].state, { battery_level: 72, fsd_version:null });
   await f.agent.vehicles({ refresh: true }); assert.equal((await f.agent.snapshot({ vehicle_id: 'demo-model3' })).collected_at, 1000000);
   assert.throws(() => f.agent.logs({ vehicle_id: 'other', limit: 10 }), { code: 'vehicle_not_found' });
   assert.throws(() => f.agent.logs({ vehicle_id: 'demo-model3', limit: 1001 }), { code: 'invalid_limit' });
@@ -238,4 +238,36 @@ test('live 408 falls back to Tesla cache once, never masks a denied read',async 
   code=403;
   await assert.rejects(read(),{code:'fleet_request_failed'});
   assert.equal(urls.length,3);
+});
+
+test('explicit FSD version only, no extra request or firmware inference',async t=>{
+  let calls=0, vehicle_state={self_driving_software_version:'v14.2.1',car_version:'2026.44.3',odometer:100};
+  const f=fixture(t,{fleet:new Fleet({auth:{accessToken:async()=>'test',config:()=>({audience:'https://example.invalid'})},
+    fetchImpl:async url=>{calls++;assert.match(url,/vehicle_data[?]/);return Response.json({response:{vehicle_state}});}})});
+  f.store.putVehicle({id:'one',vin:'5YJ3E1EA7KF000001',connectivity:'online'});
+  const read=()=>f.agent.snapshot({vehicle_id:'one',refresh:true});
+  assert.equal((await read()).state.fsd_version,'v14.2.1');
+  assert.equal((await read()).queued,false);
+  vehicle_state.self_driving_software_version='14.3';
+  assert.equal((await read()).queued,true);
+  delete vehicle_state.self_driving_software_version;
+  const missing=await read();
+  assert.equal(missing.state.fsd_version,null);
+  assert.equal(missing.queued,true);
+  vehicle_state.fsd_version='<script>';
+  assert.equal((await read()).queued,false);
+  assert.equal(calls,5);
+});
+test('cached FSD respects vehicle block time and clears on newer missing version',async t=>{
+  let vehicle_state={timestamp:950000,SelfDrivingSoftwareVersion:'14.2',odometer:100};
+  const f=fixture(t,{fleet:new Fleet({auth:{accessToken:async()=>'test',config:()=>({audience:'https://example.invalid'})},
+    fetchImpl:async url=>{assert.match(url,/vehicle_data_cached$/);return Response.json({response:{vehicle_state}});}})});
+  f.store.putVehicle({id:'one',vin:'5YJ3E1EA7KF000001',connectivity:'asleep'});
+  const read=()=>f.agent.snapshot({vehicle_id:'one',refresh:true});
+  assert.equal((await read()).state.fsd_version,'14.2');
+  vehicle_state={timestamp:940000,odometer:100};
+  assert.equal((await read()).state.fsd_version,'14.2');
+  vehicle_state.timestamp=960000;
+  assert.equal((await read()).state.fsd_version,null);
+  assert.equal((await read()).queued,false);
 });

@@ -7,7 +7,7 @@ const hex = buffer => Array.from(new Uint8Array(buffer), n => n.toString(16).pad
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const hash = async text => hex(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
 const headers = {
-  'Cache-Control':'no-store', 'Referrer-Policy':'same-origin',
+  'X-NAALab-Custom':appearance.revision, 'Cache-Control':'no-store', 'Referrer-Policy':'same-origin',
   'Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://auth.tesla.com",
   'X-Content-Type-Options':'nosniff'
 };
@@ -45,7 +45,7 @@ function batteryTrend(months,capacity,updated) {
   const y = value => 152-(value-bottom)*32/step;
   const grid = Array.from({length:5},(_,index)=>{
     const tick = bottom+step*index;
-    return `<line x1="40" x2="338" y1="${y(tick)}" y2="${y(tick)}" stroke="#cbded9"/>
+    return `<line x1="40" x2="338" y1="${y(tick)}" y2="${y(tick)}" stroke="var(--line)" stroke-dasharray="3 3"/>
       <text x="34" y="${y(tick)+4}" text-anchor="end">${tick}%</text>`;
   }).join('');
   const segments = series.map(({percent},index)=>{
@@ -62,32 +62,81 @@ function batteryTrend(months,capacity,updated) {
       <text x="${pos}" y="${y(percent)-10}" fill="#07594c" font-weight="600">${percent}</text></g>`;
   }).join('');
   const description = series.map(item=>item.month+' '+item.percent+'%').join(', ');
-  return `<div class="health"><h2>월별 배터리 컨디션 <small>추정</small></h2>
-    <strong>${latest.percent}%</strong>
-    <span>${latest.month} · 출고 시 ${capacity} kWh 대비 · 충전 ${latest.count}구간</span>
+  return `<div class="health"><div class="chart-head"><h2>월별 배터리 컨디션</h2><strong>${latest.percent}%</strong></div>
+    <span>${latest.month} · 출고 시 ${capacity} kWh 대비 · 충전 ${latest.count}구간 · 추정</span>
     <svg class="months" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 184" role="img" aria-label="${description}">
       <g font-family="Arial,sans-serif" font-size="12" fill="#456460" text-anchor="middle">${grid}${segments}${points}</g>
     </svg>
     <small>${series.length>1 ? series[0].month+' ~ '+latest.month : latest.month}</small></div>`;
 }
 
-function dashboard(rows, updated, picker = '', capacity, car, months = monthlyCapacity(rows)) {
+function readings(rows,metric) {
+  const title={battery:'배터리 잔량',distance:'기록 간 주행거리',odometer:'누적 주행거리'}[metric];
+  const unit=metric==='battery'?'%':' km';
+  const points=[];
+  for(const [i,row] of rows.entries()){
+    let v=metric==='battery'?row.battery:row.km;
+    if(!Number.isFinite(v)) continue;
+    if(metric==='distance'){
+      const prev=rows[i-1]?.km;
+      if(!Number.isFinite(prev) || v<prev) continue;
+      v=Math.round((v-prev)*10)/10;
+    }
+    points.push({v,at:row.at});
+  }
+  if(points.length<2) return '<h2>'+title+'</h2><p>차트를 그릴 기록이 부족합니다.</p>';
+  const values=points.map(p=>p.v),low=Math.min(...values),high=Math.max(...values);
+  const first=points[0],last=points.at(-1);
+  const marks=points.map(({v,at},i)=>{
+    const x=last.at===first.at?i/(points.length-1):(at-first.at)/(last.at-first.at);
+    return {x:8+x*334,y:high===low?50:90-(v-low)*80/(high-low),v,at};
+  });
+  return `<div class="readings"><h2>${title} · ${last.v}${unit}</h2>
+    <small>Min ${low}${unit} · Max ${high}${unit}</small>
+    <svg viewBox="0 0 350 100" role="img" aria-label="${title} · ${values.join(', ')}${unit}">
+    <path d="M8 10H342M8 50H342M8 90H342" stroke="currentColor" opacity=".12"/>
+    <polyline points="${marks.map(m=>m.x+','+m.y).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+    ${marks.map(m=>`<circle cx="${m.x}" cy="${m.y}" r="3" fill="var(--accent)"><title>${displayTime(m.at)} · ${m.v}${unit}</title></circle>`).join('')}</svg>
+    <small><span>${displayTime(first.at)}</span><span>${displayTime(last.at)} KST</span></small></div>`;
+}
+function validFsd(value) {
+  return typeof value==='string' && /^v?\d{1,3}(?:\.\d{1,4}){1,5}$/i.test(value);
+}
+function displayFsd(value) { return validFsd(value) ? value : '미확인'; }
+function dashboard(rows, updated, picker = '', capacity, car, months = monthlyCapacity(rows), usage='', retention='', interval=rows,participation='') {
   const recent = rows.slice(-24);
   const latest = recent.at(-1);
-  const table = recent.reverse().map(row => `<tr><td>${displayTime(row.at)}</td>
-    <td>${row.battery === null ? '—' : row.battery+'%'}</td><td>${chargingNames[row.charging] || '—'}</td>
-    <td>${row.km?.toLocaleString('ko-KR') ?? '—'}</td></tr>`).join('');
-  return page('차량 기록',`${picker}<small>마지막 동기화 · ${displayTime(updated)} KST</small>
-    <div class="stats"><div>배터리<strong>${latest.battery === null ? '—' : latest.battery+'%'}</strong></div>
-    <div>누적 주행거리<strong>${latest.km === null ? '—' : latest.km.toLocaleString('ko-KR')+' km'}</strong></div></div>
-    ${batteryTrend(months,capacity,updated)}
-    ${car && car!=='legacy' ? `<details><summary>출고 용량 설정</summary>
+  const day=at=>Math.floor((at+32400000)/86400000);
+  const prev=interval.findLast(r=>day(r.at)===day(latest.at)-1 && Number.isFinite(r.km));
+  const delta=prev && Number.isFinite(latest.km) && latest.km>=prev.km ? latest.km-prev.km : null;
+  const table=list=>`<table><thead><tr><th>시각 KST</th><th>충전</th><th>누적 km</th><th>잔량</th></tr></thead><tbody>${list.map(row => `<tr><td>${displayTime(row.at)}</td>
+    <td>${chargingNames[row.charging] || '—'}</td><td>${row.km?.toLocaleString('ko-KR') ?? '—'}</td>
+    <td>${row.battery === null ? '—' : row.battery+'%'}</td></tr>`).join('')}</tbody></table>`;
+  recent.reverse();
+  const panels={usage,charts:appearance.charts.map(metric=>readings(rows,metric)).join(''),
+    stats:`<div class="stats"><div>배터리 잔량<strong>${latest.battery === null ? '—' : latest.battery+'%'}</strong>
+    ${Number.isFinite(latest.battery)?`<progress aria-label="배터리 잔량" max="100" value="${latest.battery}"></progress>`:''}</div>
+    <div>누적 주행거리<strong>${latest.km === null ? '—' : latest.km.toLocaleString('ko-KR')+' <em>km</em>'}</strong>
+    ${delta!==null?`<small>전날 대비 +${delta.toLocaleString('ko-KR')} km</small>`:''}</div></div>
+    `,health:`${batteryTrend(months,capacity,updated)}
+    ${car && car!=='legacy' ? `<details><summary>출고 용량 설정${capacity?' · '+capacity+' kWh':''}</summary>
       <form method="post" action="/dashboard"><input type="hidden" name="car" value="${car}">
       <label>출고 시 사용 가능 용량 (kWh)<input name="capacity" type="number" step="0.01" min="1" max="1000" inputmode="decimal" required value="${capacity ?? ''}"></label>
       <button>이 차량에 저장</button></form></details>` : ''}
-    ${recent.some(row=>Number.isFinite(row.lat)) ? '<details><summary>위치 기록 · KST</summary>'+recent.filter(row=>Number.isFinite(row.lat)).map(row=>'<p>'+displayTime(row.at)+' · '+row.lat.toFixed(5)+', '+row.lon.toFixed(5)+'</p>').join('')+'</details>' : ''}
-    <h2>조회 기록</h2><table><thead><tr><th>시각 KST</th><th>잔량</th><th>충전</th><th>누적 km</th></tr></thead><tbody>${table}</tbody></table>
-    ${navigation}`);
+    `,location:`${recent.some(row=>Number.isFinite(row.lat)) ? '<details><summary>위치 기록 · KST</summary>'+recent.filter(row=>Number.isFinite(row.lat)).map(row=>'<p>'+displayTime(row.at)+' · '+row.lat.toFixed(5)+', '+row.lon.toFixed(5)+'</p>').join('')+'</details>' : ''}
+    `,history:`<h2>최근 기록</h2>${table(recent.slice(0,3))}
+    ${recent.length>3?`<details><summary>조회 기록 · ${recent.length}</summary>${table(recent.slice(3))}</details>`:''}
+    `};
+  const logo=appearance.logo?`<img class="brand-logo" alt="" src="data:image/png;base64,${appearance.logo}">`:'';
+  const extra=logo?{'Content-Security-Policy':headers['Content-Security-Policy']+'; img-src data:'}:{};
+  return page('차량 기록',`${logo}<a class="account" href="/settings" aria-label="로그인 설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-9 14 0"/></svg></a>
+    <div class="top">${picker}<small>마지막 동기화 · ${displayTime(updated)} KST</small></div>
+    <small>FSD 버전 · ${displayFsd(latest.fsd)}</small>
+    ${participation}
+    ${appearance.layout.map(k=>panels[k]).join('')}
+    <div class="tools"><form method="post" action="/dashboard"><input type="hidden" name="car" value="${car}">
+    <button class="soft" name="format" value="csv">CSV 다운로드 · 전체 기록</button></form>
+    ${retention}${navigation}</div>`,200,extra);
 }
 async function usageTable(db) {
   await db.prepare('CREATE TABLE IF NOT EXISTS usage_summary (id INTEGER PRIMARY KEY, updated INTEGER, data TEXT)').run();
@@ -118,7 +167,7 @@ async function usagePanel(db) {
   const number=n=>n.toLocaleString('ko-KR');
   const used=Math.min(credit,cost), remaining=credit-used;
   const percent=used/100;
-  return `<aside class="usage">${title}
+  return `<aside class="usage"><details${summary.approved || summary.paused || cost>=8000?' open':''}><summary><span class="meter"><span>이번 달 API 무료 한도</span><b>${money(remaining)} 남음</b></span></summary>${title}
     <div class="usage-line"><span>요청 · 명령 시도</span><b>${number(list+data+command+server+unknown)}회</b></div>
     <div class="usage-line"><span>할인 전 예상 비용</span><b>${money(cost)}</b></div>
     <div class="usage-line"><span>할인 후 예상 청구액</span><b>${money(cost-used)}</b></div>
@@ -133,7 +182,24 @@ async function usagePanel(db) {
     <p>목록 ${number(list)}회 · 상세 ${number(data)}회 · 명령 시도 ${number(command)}회</p>
     <p>목록과 상세는 회당 $0.002, 명령 실행 시도는 $0.001로 계산합니다. 4xx 응답을 포함하며 서버 오류 ${number(server)}회와 응답 미확인 ${number(unknown)}회는 비용에서 제외합니다.</p>
     <p>한국 시각 기준 이번 달 누적액입니다. 설치 전 사용량, 다른 앱과 명령 도구의 내부 요청은 반영되지 않습니다. 목록 과금 여부와 실제 청구 기준에 따라 차이가 날 수 있습니다.</p>
-    <a href="https://developer.tesla.com/" target="_blank" rel="noopener noreferrer">Tesla 개발자 포털에서 확인 ↗</a></details></aside>`;
+    <a href="https://developer.tesla.com/" target="_blank" rel="noopener noreferrer">Tesla 개발자 포털에서 확인 ↗</a></details></details></aside>`;
+}
+async function claimNonce(db,nonce,at,now) {
+  await db.prepare('CREATE TABLE IF NOT EXISTS report_nonces(id TEXT PRIMARY KEY, expires INTEGER NOT NULL)').run();
+  await db.prepare('DELETE FROM report_nonces WHERE expires<=?').bind(now).run();
+  const claimed=await db.prepare('INSERT OR IGNORE INTO report_nonces VALUES (?,?) RETURNING id').bind(nonce,at+60000).first();
+  return !!claimed;
+}
+async function originalCapacity(db,payload,origin) {
+  const {site,kind,car,nonce,at,kwh}=payload, now=Date.now();
+  if(site!==origin || kind!=='capacity-v1' || typeof car!=='string' || !/^[a-f0-9]{24}$/.test(car) ||
+      typeof nonce!=='string' || !ticketPattern.test(nonce) || !Number.isSafeInteger(at) || at>now || now-at>=60000 ||
+      (kwh!==undefined && (!Number.isFinite(kwh) || kwh<1 || kwh>1000 || Number(kwh.toFixed(2))!==kwh))) return deny();
+  if(!await claimNonce(db,nonce,at,now)) return deny(409);
+  await db.prepare('CREATE TABLE IF NOT EXISTS car_specs (car TEXT PRIMARY KEY, capacity REAL NOT NULL)').run();
+  const inserted=kwh!==undefined && await db.prepare('INSERT OR IGNORE INTO car_specs (car,capacity) VALUES (?,?) RETURNING capacity').bind(car,kwh).first();
+  const current=inserted || await db.prepare('SELECT capacity FROM car_specs WHERE car=?').bind(car).first();
+  return Response.json({nonce,created:!!inserted,kwh:current?.capacity??null},{headers});
 }
 async function reportHistory(db,payload,origin) {
   const {site,kind,car,nonce,at,start,end}=payload;
@@ -142,10 +208,7 @@ async function reportHistory(db,payload,origin) {
       typeof nonce!=='string' || !ticketPattern.test(nonce) || !Number.isSafeInteger(at) || at>now || now-at>=60000 ||
       !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start<0 || end<=start || end-start>366*day ||
       (start+32400000)%day!==0 || (end+32400000)%day!==0) return deny();
-  await db.prepare('CREATE TABLE IF NOT EXISTS report_nonces(id TEXT PRIMARY KEY, expires INTEGER NOT NULL)').run();
-  await db.prepare('DELETE FROM report_nonces WHERE expires<=?').bind(now).run();
-  const claimed=await db.prepare('INSERT OR IGNORE INTO report_nonces VALUES (?,?) RETURNING id').bind(nonce,at+60000).first();
-  if (!claimed) return deny(409);
+  if(!await claimNonce(db,nonce,at,now)) return deny(409);
   await ensureHistory(db);
   const {cutoff}=await expireHistory(db);
   const row=await db.prepare(`WITH readings AS (
@@ -164,18 +227,144 @@ async function reportHistory(db,payload,origin) {
   if (row.odometer_delta_km<0) row.odometer_delta_km=null;
   return Response.json({nonce,summary:row},{headers});
 }
+const radarModels=['Model 3','Model Y','Model S','Model X','Cybertruck','Roadster','Semi'];
+const firmwareValue=v=>typeof v==='string' && /^\d{4}(?:\.\d{1,4}){1,4}$/.test(v)?v:'unknown';
+async function radarCall(db,car,action){
+  const link=await db.prepare('SELECT * FROM radar_links WHERE car=?').bind(car).first();
+  if(!link || (action==='remove')!==!!link.revoked)return null;
+  const {uuid:id,token}=link;
+  const data={id,action,at:Date.now()};
+  if(action==='publish'){
+    const latest=await db.prepare('SELECT data FROM samples WHERE car=? ORDER BY at DESC,rowid DESC LIMIT 1').bind(car).first();
+    if(!latest)return null;
+    const row=JSON.parse(latest.data);
+    Object.assign(data,{model:link.model,country:link.country,year:link.year,firmware:firmwareValue(row.firmware),fsd:validFsd(row.fsd)?row.fsd:'unknown'});
+    if(!await db.prepare('SELECT 1 FROM radar_links WHERE car=? AND token=? AND revoked=0').bind(car,token).first())return null;
+  }
+  try{
+    const response=await fetch('https://naalab-radar.pages.dev/api/report',{method:'POST',redirect:'error',signal:AbortSignal.timeout(4500),
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});
+    if(!response.ok)return null;
+    const result=await response.json();
+    if(result.ok!==true)return null;
+    if(action==='remove')await db.prepare('DELETE FROM radar_links WHERE car=? AND token=? AND revoked=1').bind(car,token).run();
+    if(action==='publish')await db.prepare('UPDATE radar_links SET sent=? WHERE car=? AND token=? AND revoked=0').bind(data.at,car,token).run();
+    return result;
+  }catch{return null}
+}
+async function radarPanel(db,car,ready,result){
+  const link=await db.prepare('SELECT * FROM radar_links WHERE car=?').bind(car).first();
+  const start=`<form method="post" action="/dashboard"><input type="hidden" name="car" value="${car}">`;
+  if(link?.revoked)return start+'<p>Radar 삭제 대기 · 전송 중지</p><button name="radar" value="remove">삭제 재시도</button></form>';
+  if(!ready)return '';
+  if(!link)return start+`<h3>Radar 외부 통계 참여</h3>
+    <p>NAALab Radar (naalab-radar.pages.dev)에 랜덤 ID, 모델, 연식, 국가, 펌웨어와 FSD 버전을 지금부터 최신 기록 동기화 시 전송합니다. 참여는 선택입니다. 집계와 차량 비교에 사용하며, 90일간 수신이 없으면 다음 통계 조회 시 삭제합니다. 철회 시 원격 삭제를 요청합니다.</p>
+    <label>모델<select required name="model"><option value="">—</option>${radarModels.map(m=>'<option>'+m+'</option>').join('')}</select></label>
+    <label>연식<input required type="number" name="year" min="2008" max="${new Date().getUTCFullYear()+1}"></label>
+    <label>국가 코드<input required name="country" placeholder="KR" pattern="[A-Za-z]{2}" maxlength="2"></label>
+    <label><input required type="checkbox" name="permission" value="radar-v1">이 차량의 외부 통계 전송에 별도로 동의합니다.</label>
+    <button name="radar" value="enable">Radar 전송 시작</button></form>`;
+  const c=result?.comparison;
+  const comparison=c && Number.isSafeInteger(c.total) && c.total>=20 && Number.isInteger(c.percent) && c.percent>=0 && c.percent<=100
+    ? `<p>더 높은 펌웨어 버전 사용 비율 · <b>${c.percent}%</b> (${c.total})</p>`
+    : result?.ok && 'comparison' in result?'<p>비교 가능한 차량이 부족하거나 버전이 미확인입니다.</p>':'';
+  return start+`<h3>Radar · ${link.model} · ${link.year} · ${link.country}</h3>
+    <p>${link.sent?'전송 완료':'전송 대기'}</p>${comparison}
+    <p>같은 국가·모델·연식의 다른 참여 차량 20대 이상이 기준입니다. 실제 업데이트 가능 여부나 확률을 의미하지 않습니다.</p>
+    <button name="radar" value="compare">내 차량 버전 비교</button>
+    <button class="soft" name="radar" value="publish">최신 기록 다시 전송</button></form>
+    ${start}<button class="soft" name="statistics" value="off">참여 철회 및 ID 삭제</button></form>`;
+}
+async function ensureStatistics(db) {
+  await db.prepare('CREATE TABLE IF NOT EXISTS radar_links(car TEXT PRIMARY KEY,uuid TEXT UNIQUE,token TEXT,model TEXT,year TEXT,country TEXT,consented INTEGER,revoked INTEGER DEFAULT 0,sent INTEGER)').run();
+  await db.prepare('CREATE TABLE IF NOT EXISTS statistics_opt_in (car TEXT PRIMARY KEY, consent_at INTEGER, uuid TEXT UNIQUE)').run();
+}
+async function syncStatistics(db,payload,origin) {
+  const {site,kind,car,nonce,at,candidate}=payload,now=Date.now();
+  if(site!==origin || kind!=='statistics-v1' || typeof car!=='string' || !/^[a-f0-9]{24}$/.test(car) ||
+     typeof candidate!=='string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(candidate) ||
+     typeof nonce!=='string' || !ticketPattern.test(nonce) || !Number.isSafeInteger(at) || at>now || now-at>=60000) return deny();
+  if(!await claimNonce(db,nonce,at,now)) return deny(409);
+  await ensureStatistics(db);
+  // Only a signed-in owner can create the consent row. Never overwrite a backup.
+  const saved=await db.prepare('UPDATE statistics_opt_in SET uuid=? WHERE car=? AND consent_at IS NOT NULL AND uuid IS NULL RETURNING uuid').bind(candidate,car).first();
+  const record=saved || await db.prepare('SELECT uuid FROM statistics_opt_in WHERE car=? AND consent_at IS NOT NULL').bind(car).first();
+  const external=!!await db.prepare('SELECT 1 FROM radar_links WHERE car=? AND revoked=0').bind(car).first();
+  return Response.json({nonce,car,uuid:record?.uuid??null,external},{headers});
+}
+function statisticsForm(car,state,label) {
+  const enabled=!!state?.consent_at;
+  const status=!enabled?'꺼짐':state.ready?'참여 중':'참여 중 · ID 동기화 대기';
+  return `<details${state?'':' open'}><summary>커뮤니티 통계 · ${status} · ${label}</summary>
+    <p>이 차량의 중복 집계를 막기 위한 랜덤 ID를 뮤즈 VM에 저장하고 개인 D1에 백업합니다. Radar 전송은 별도 동의가 필요합니다.</p>
+    <form method="post" action="/dashboard"><input type="hidden" name="car" value="${car}">
+    ${enabled?`<p>철회하면 개인 D1에서 즉시 삭제하고 다음 동기화 때 VM에서도 삭제합니다.</p>
+    <button class="soft" name="statistics" value="off">참여 철회 및 ID 삭제</button>`:
+    `<p>이 차량의 통계 참여 설정과 ID 저장에 동의하시겠어요?</p>
+    <button class="soft" name="statistics" value="off">참여하지 않음</button>
+    <button name="statistics" value="agree-v1">동의하고 이 차량만 참여</button>`}
+    </form></details>`;
+}
 async function showHistory(request, env) {
   const form = request.method==='POST' ? await request.formData() : new FormData();
   const db = env.DB;
+  const format=form.get('format');
+  if(format!==null && !['html','csv'].includes(format)) return deny(400);
+  if(format==='csv' && (form.has('retention') || form.has('capacity') || form.getAll('car').length>1)) return deny(400);
   await ensureHistory(db);
+  await ensureStatistics(db);
+  let radarResult;
+  if(form.has('radar')){
+    const car=form.get('car'),action=form.get('radar');
+    if(!/^[a-f0-9]{24}$/.test(car)||form.getAll('car').length!==1||form.getAll('radar').length!==1||
+       [...form.keys()].some(k=>!['car','radar','permission','model','country','year'].includes(k)))return deny(400);
+    if(action==='enable'){
+      const model=form.get('model'),country=String(form.get('country')).toUpperCase(),year=form.get('year');
+      if(form.get('permission')!=='radar-v1'||!radarModels.includes(model)||!/^[A-Z]{2}$/.test(country)||
+         !/^20[0-9]{2}$/.test(year)||+year<2008||+year>new Date().getUTCFullYear()+1)return deny(400);
+      const created=await db.prepare(`INSERT OR IGNORE INTO radar_links(car,uuid,token,model,year,country,consented)
+        SELECT car,uuid,?,?,?,?,? FROM statistics_opt_in WHERE car=? AND uuid IS NOT NULL AND consent_at IS NOT NULL
+        AND EXISTS(SELECT 1 FROM samples WHERE car=?) RETURNING car`).bind(random(),model,year,country,Date.now(),car,car).first();
+      if(!created)return deny(409);
+    }else if(!['publish','compare','remove'].includes(action))return deny(400);
+    radarResult=await radarCall(db,car,action==='enable'?'publish':action);
+    if(!radarResult && action!=='remove')radarResult={failed:true};
+  }
+  if (form.has('statistics')) {
+    const car=form.get('car'),action=form.get('statistics');
+    if(!car || !/^[a-f0-9]{24}$/.test(car) || form.getAll('car').length!==1 || form.getAll('statistics').length!==1 ||
+       [...form.keys()].some(k=>!['car','statistics'].includes(k))) return deny(400);
+    if(!['agree-v1','off'].includes(action)) return deny(400);
+    if(!await db.prepare('SELECT 1 FROM car_names WHERE car=?').bind(car).first()) return deny();
+    if(action==='agree-v1') {
+      if(!await db.prepare('SELECT 1 FROM samples WHERE car=? LIMIT 1').bind(car).first()) return deny();
+      await db.prepare(`INSERT INTO statistics_opt_in(car,consent_at) VALUES (?,?)
+        ON CONFLICT(car) DO UPDATE SET consent_at=excluded.consent_at WHERE consent_at IS NULL`).bind(car,Date.now()).run();
+    } else {
+      const linked=await db.prepare('UPDATE radar_links SET revoked=1 WHERE car=? RETURNING car').bind(car).first();
+      await db.prepare(`INSERT INTO statistics_opt_in(car) VALUES (?)
+        ON CONFLICT(car) DO UPDATE SET consent_at=NULL,uuid=NULL`).bind(car).run();
+      if(linked)await radarCall(db,car,'remove');
+    }
+  }
   if (form.has('retention')) {
     if (!['0','1','5'].includes(form.get('retention')) || form.get('accept')!=='yes') return deny(400);
     await db.prepare('INSERT OR REPLACE INTO retention VALUES (1,?)').bind(Number(form.get('retention'))).run();
   }
-  const policy=policyForm((await expireHistory(db)).years)+(form.get('format')==='json'?'':await usagePanel(db));
+  const retention=policyForm((await expireHistory(db)).years);
+  const usage=format==='csv'?'':await usagePanel(db);
+  // Keep withdrawal available even when the last reading has expired.
+  const retired=format==='csv'?'':(await db.prepare(`SELECT car,consent_at,uuid IS NOT NULL AS ready FROM statistics_opt_in s
+    WHERE consent_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM samples WHERE car=s.car)`).all()).results
+    .map(item=>statisticsForm(item.car,item,item.car.slice(0,8))).join('');
+  const pending=format==='csv'?'':(await db.prepare('SELECT car FROM radar_links WHERE revoked=1 AND NOT EXISTS(SELECT 1 FROM samples WHERE car=radar_links.car)').all()).results;
+  const retry=pending.length?(await Promise.all(pending.map(r=>radarPanel(db,r.car,false)))).join(''):'';
+  const policy=retry+retired+retention+usage;
   const {results}=await db.prepare('SELECT car,changed AS updated,name FROM car_names WHERE EXISTS (SELECT 1 FROM samples WHERE samples.car=car_names.car) ORDER BY changed DESC').all();
+  if (format==='csv' && (!results.length || (!form.get('car') && results.length!==1))) return deny(400);
   if (!results.length) return page('아직 기록이 없습니다','뮤즈에서 차량 상태를 조회한 뒤 기록 동기화를 요청하세요.'+policy+navigation);
-  const car = form.get('car') || results[0].car;
+  const car = (form.get('statistics')==='off'||form.get('radar')==='remove') && !results.some(row=>row.car===form.get('car'))
+    ? results[0].car : form.get('car') || results[0].car;
   if (!results.some(row=>row.car===car)) return deny();
   await db.prepare('CREATE TABLE IF NOT EXISTS car_specs (car TEXT PRIMARY KEY, capacity REAL NOT NULL)').run();
   if (form.has('capacity')) {
@@ -185,7 +374,7 @@ async function showHistory(request, env) {
   }
   const spec = await db.prepare('SELECT capacity FROM car_specs WHERE car=?').bind(car).first();
   const {n}=await db.prepare('SELECT MAX(rowid) AS n FROM samples WHERE car=?').bind(car).first();
-  if (form.get('format')==='json' && (form.has('car') || results.length===1)) return downloadRows(db,car,n);
+  if (format==='csv') return downloadCSV(db,car,n);
   const record=results.find(item=>item.car===car);
   const rows=(await db.prepare('SELECT data FROM samples WHERE car=? ORDER BY at DESC,rowid DESC LIMIT 24').bind(car).all()).results.reverse().map(r=>JSON.parse(r.data));
   if (!rows.length) return page('기록이 없습니다',policy+navigation);
@@ -194,18 +383,25 @@ async function showHistory(request, env) {
   for await (const row of historyRows(db,car,start,n)) interval.push(row);
   const months=new Map((await db.prepare('SELECT month,data FROM old_months WHERE car=?').bind(car).all()).results.map(r=>[r.month,JSON.parse(r.data)]));
   for (const item of monthlyCapacity(interval)) months.set(item.month,item);
-  const options = results.map(item=>{
+  const vehicleLabel = item=>{
     const duplicate = results.some(other=>other.car!==item.car && other.name===item.name);
     let name = item.name || '차량';
     if (!item.name || duplicate) name += ' · '+item.car.slice(0,8);
     if (item.car==='legacy') name='기존 기록 · 차량 미지정';
-    const label = name.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    return name.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  };
+  const options = results.map(item=>{
+    const label=vehicleLabel(item);
     return `<option value="${item.car}" ${car===item.car?'selected':''}>${label}</option>`;
   }).join('');
-  const picker = `<form method="post" action="/dashboard">
-    <label>차량 선택<select name="car">${options}</select></label>
-    <div class="actions"><button>기록 보기</button><button name="format" value="json">JSON 저장</button></div></form>`;
-  return dashboard(rows,record.updated,picker+policy,spec?.capacity,car,[...months.values()].sort((a,b)=>a.month.localeCompare(b.month)));
+  const picker = `<form class="pick" method="post" action="/dashboard">
+    <label><span class="sr">차량 선택</span><select name="car">${options}</select></label>
+    ${results.length>1?'<button>기록 보기</button>':''}</form>`;
+  const choice=await db.prepare('SELECT consent_at,uuid IS NOT NULL AS ready FROM statistics_opt_in WHERE car=?').bind(car).first();
+  const panel=await radarPanel(db,car,choice?.ready,radarResult);
+  const participation=car==='legacy'?'':statisticsForm(car,choice,vehicleLabel(record));
+  const notice=radarResult?.failed?'<p>Radar 요청 실패 · 다시 시도하세요.</p>':'';
+  return dashboard(rows,record.updated,picker,spec?.capacity,car,[...months.values()].sort((a,b)=>a.month.localeCompare(b.month)),usage,retry+retired+retention,interval,participation+notice+panel);
 }
 async function ensureHistory(db) {
   for (const sql of [
@@ -265,19 +461,24 @@ async function* historyRows(db,car,start,end) {
     if (results.length<2000) return;
   }
 }
-function downloadRows(db,car,end) {
+function downloadCSV(db,car,end) {
   const iterator=historyRows(db,car,0,end);
-  let first=true;
+  // Only numbers, fixed labels and formatted dates. Never interpolate free-form device strings.
+  const numeric=value=>Number.isFinite(value)?value:'';
+  const columns='기록 시각 (KST),배터리 잔량 (%),충전 상태,누적 주행거리 (km),충전량 (kWh),위도,경도,FSD 버전';
   return new Response(new ReadableStream({
-    start(c){c.enqueue(encoder.encode('['));},
+    start(c){c.enqueue(encoder.encode('\uFEFF'+columns+'\r\n'));},
     async pull(c){
-      const {done,value}=await iterator.next();
-      if (done) {c.enqueue(encoder.encode(']'));c.close();return;}
-      c.enqueue(encoder.encode((first?'':',')+JSON.stringify(value)));
-      first=false;
-    }
-  }),{headers:{...headers,'Content-Type':'application/json',
-    'Content-Disposition':'attachment; filename="vehicle-'+car.slice(0,8)+'.json"'}});
+      const {done,value:r}=await iterator.next();
+      if(done){c.close();return;}
+      const at=new Date(r.at+32400000).toISOString().slice(0,19).replace('T',' ');
+      const state=Object.hasOwn(chargingNames,r.charging)?chargingNames[r.charging]:'';
+      const row=[at,numeric(r.battery),state,numeric(r.km),numeric(r.energy),numeric(r.lat),numeric(r.lon),displayFsd(r.fsd)];
+      c.enqueue(encoder.encode(row.join(',')+'\r\n'));
+    },
+    cancel(){return iterator.return();}
+  }),{headers:{...headers,'Content-Type':'text/csv; charset=utf-8',
+    'Content-Disposition':'attachment; filename="vehicle-'+car.slice(0,8)+'.csv"'}});
 }
 async function saveHistory(db, payload, origin) {
   const {site,kind,rows,at,car} = payload;
@@ -285,13 +486,15 @@ async function saveHistory(db, payload, origin) {
   if (site!==origin || kind!=='append-v1' || !Number.isSafeInteger(at) || Math.abs(Date.now()-at)>120000 ||
       !Array.isArray(rows) || rows.length>500 || typeof payload.location!=='boolean') return deny();
   const clean = [];
-  for (const {at,battery,charging,km,energy,lat,lon,k} of rows) {
+  for (const {at,battery,charging,km,energy,lat,lon,k,fsd,firmware} of rows) {
     if (typeof k!=='string' || !ticketPattern.test(k)) return deny();
     if (!Number.isSafeInteger(at) || at<0 || at> Date.now()+120000 ||
         !(battery===null || (Number.isFinite(battery) && battery>=0 && battery<=100)) ||
         !(km===null || (Number.isSafeInteger(km) && km>=0)) ||
         !(charging===null || (typeof charging==='string' && Object.hasOwn(chargingNames,charging)))) return deny();
     const row = {at,battery,charging,km};
+    if (firmwareValue(firmware)!=='unknown') row.firmware=firmware;
+    if (validFsd(fsd)) row.fsd=fsd;
     if (Number.isFinite(energy) && energy>=0) row.energy=energy;
     if (Number.isFinite(lat) && Math.abs(lat)<=90 && Number.isFinite(lon) && Math.abs(lon)<=180) {
       row.lat=lat;
@@ -314,7 +517,14 @@ async function saveHistory(db, payload, origin) {
     await db.prepare(`DELETE FROM samples WHERE car=? AND k LIKE 'old-%' AND at IN (SELECT json_extract(value,'$.at') FROM json_each(?))`).bind(car,batch).run();
   }
   if (!payload.location) await db.prepare(`UPDATE samples SET data=json_remove(data,'$.lat','$.lon') WHERE car=? AND json_type(data,'$.lat') IS NOT NULL`).bind(car).run();
-  return Response.json({ack:await hash(JSON.stringify(payload)),stored:retained.length,expired:clean.length-retained.length},{headers});
+  await ensureStatistics(db);
+  const choice=await db.prepare('SELECT uuid FROM statistics_opt_in WHERE car=? AND consent_at IS NOT NULL').bind(car).first();
+  if(choice?.uuid && retained.length){
+    const sent=await radarCall(db,car,'publish');
+    if(!sent)await db.prepare('UPDATE radar_links SET sent=NULL WHERE car=? AND revoked=0').bind(car).run();
+  }
+  const statistics=!choice?null:choice.uuid?await hash(choice.uuid):'pending';
+  return Response.json({ack:await hash(JSON.stringify(payload)),statistics,stored:retained.length,expired:clean.length-retained.length},{headers});
 }
 
 async function authorizeVM(request, db, origin) {
@@ -324,6 +534,8 @@ async function authorizeVM(request, db, origin) {
   const valid = await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'}, key, bytes(signature), encoder.encode(message));
   if (!valid) return deny();
   const payload = JSON.parse(message);
+  if (new URL(request.url).pathname === '/statistics') return syncStatistics(db,payload,origin);
+  if (new URL(request.url).pathname === '/capacity') return originalCapacity(db,payload,origin);
   if (new URL(request.url).pathname === '/summary') return reportHistory(db,payload,origin);
   if (new URL(request.url).pathname === '/usage') return saveUsage(db,payload,origin);
   if (new URL(request.url).pathname === '/history') return saveHistory(db,payload,origin);
@@ -427,12 +639,13 @@ async function handle(request, env) {
   if (path==='/.well-known/appspecific/com.tesla.3p.public-key.pem') {
     const asset=await env.ASSETS.fetch(request);
     const reply=new Response(asset.body,asset);
+    reply.headers.set('X-NAALab-Custom',appearance.revision);
     reply.headers.set('X-NAALab-Release','INSTALL_VERSION');
     reply.headers.set('Cache-Control','no-store');
     return reply;
   }
   const managed = ['/','/login','/settings','/logout','/passkey','/dashboard'].includes(path);
-  if (!managed && !['/summary','/usage','/history','/setup','/callback','/connected','/pair','/receive'].includes(path)) return env.ASSETS.fetch(request);
+  if (!managed && !['/statistics','/capacity','/summary','/usage','/history','/setup','/callback','/connected','/pair','/receive'].includes(path)) return env.ASSETS.fetch(request);
   if (url.protocol !== 'https:' || url.hostname !== env.NVA_DOMAIN) return deny();
   if (!env.DB || !env.NVA_CLIENT_ID || !env.NVA_CLIENT_SECRET || !['na','eu'].includes(env.NVA_REGION) ||
       !env.SETUP_PASSWORD || env.SETUP_PASSWORD.length < 20) return page('설정이 필요합니다','Cloudflare 프로덕션 바인딩과 비밀 설정을 확인하세요.',503);
@@ -460,7 +673,7 @@ async function handle(request, env) {
   if (request.method !== 'POST') return deny(405);
   if (path === '/setup' && request.headers.get('Origin') === url.origin && ticketPattern.test(id)) return begin(request,env,id,app);
   if (request.headers.get('Content-Type') !== 'application/json') return deny();
-  if (path === '/summary' || path === '/pair' || path === '/usage' || path === '/history') {
+  if (path === '/statistics' || path === '/capacity' || path === '/summary' || path === '/pair' || path === '/usage' || path === '/history') {
     return authorizeVM(request,db,url.origin);
   }
   if (path !== '/receive') return deny();

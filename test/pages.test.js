@@ -33,10 +33,10 @@ test('Pages upload isolation, key reuse and registration verification', t => {
       const path = new URL(url).pathname;
       assert.equal(options.redirect, 'error');
       if (path==='/dashboard') return process.env.BROKEN_LOGIN ? new Response('setup',{status:503})
-        : new Response('<form action="/login"><input type="password"></form>');
+        : new Response('<form action="/login"><input type="password"></form>',{headers:{'X-NAALab-Custom':process.env.REVISION||'default'}});
       if (path.startsWith('/.well-known/')) {
         assert.equal(options.headers, undefined);
-        return new Response(process.env.PUBLIC_PEM,{headers:{'X-NAALab-Release':process.env.TEST_VERSION||'stale'}});
+        return new Response(process.env.PUBLIC_PEM,{headers:{'X-NAALab-Release':process.env.TEST_VERSION||'stale','X-NAALab-Custom':process.env.REVISION||'default'}});
       }
       if (path.endsWith('/token')) {
         assert.equal(options.body.get('grant_type'), 'client_credentials');
@@ -60,6 +60,10 @@ test('Pages upload isolation, key reuse and registration verification', t => {
   env.TEST_VERSION=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
   assert.equal(JSON.parse(run('check-release',domain).stdout).version,env.TEST_VERSION);
   assert.equal(JSON.parse(run('check-update',domain).stdout).login_verified,true);
+  env.REVISION=JSON.parse(run('custom-name','Blue Garage').stdout).revision;
+  assert.equal(JSON.parse(run('check-update',domain).stdout).custom_revision,env.REVISION);
+  env.REVISION='wrong';
+  assert.match(run('check-update',domain).stderr,/production_custom_mismatch/);
   env.BROKEN_LOGIN='1';
   assert.notEqual(run('check-update',domain).status,0);
   delete env.BROKEN_LOGIN;

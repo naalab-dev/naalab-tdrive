@@ -25,3 +25,6 @@ dist/
 
 vault-state.json*
 __pycache__/
+
+/custom/
+/radar/

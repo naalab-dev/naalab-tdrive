@@ -1,12 +1,13 @@
 {
   "name": "@naalab/vehicle-agent",
-  "version": "0.6.2",
+  "version": "0.6.10",
+  "repository": { "type": "git", "url": "git+https://github.com/naalab-dev/naalab-tdrive.git" },
   "description": "NAALab Drive single-user CLI and local MCP tools for Tesla Fleet API in an AI virtual computer",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "engines": { "node": ">=24.0.0 <25" },
   "bin": { "nva": "bin/nva.js" },
   "scripts": { "test": "node --test test/*.test.js", "release": "node scripts/release.mjs", "demo": "node bin/nva.js --demo vehicles", "mcp": "node bin/nva.js mcp" },
-  "files": ["install.sh", "update.sh", "README_KO.md", "templates", "bin", "lib", "scripts", "examples", "test", "README.md", "START_HERE.md", "MUSE_INSTALL_KO.md", "MUSE_INSTALL_EN.md", "agent.md", "AGENTS.md", ".env.example"],
+  "files": ["LICENSE.md", "install.sh", "update.sh", "README_KO.md", "templates", "bin", "lib", "scripts", "examples", "test", "README.md", "START_HERE.md", "MUSE_INSTALL_KO.md", "MUSE_INSTALL_EN.md", "agent.md", "AGENTS.md", ".env.example"],
   "dependencies": {}
 }

@@ -1,5 +1,19 @@
 // Translate application templates before deployment, never user data or live HTML.
 const phrases = {
+  'Radar 삭제 대기 · 전송 중지':'Radar deletion pending · sharing stopped','삭제 재시도':'Retry deletion','Radar 외부 통계 참여':'Share statistics with Radar',
+  'NAALab Radar (naalab-radar.pages.dev)에 랜덤 ID, 모델, 연식, 국가, 펌웨어와 FSD 버전을 지금부터 최신 기록 동기화 시 전송합니다. 참여는 선택입니다. 집계와 차량 비교에 사용하며, 90일간 수신이 없으면 다음 통계 조회 시 삭제합니다. 철회 시 원격 삭제를 요청합니다.':'Optional sharing sends your random ID, model, year, country, firmware and FSD version to NAALab Radar (naalab-radar.pages.dev) now and at history sync for statistics and comparisons. Inactive reports are deleted on the next stats read after 90 days. Withdrawal requests remote deletion.',
+  '모델':'Model','연식':'Model year','국가 코드':'Country code','이 차량의 외부 통계 전송에 별도로 동의합니다.':'I consent to external sharing for this vehicle.','Radar 전송 시작':'Start Radar sharing',
+  '더 높은 펌웨어 버전 사용 비율':'Share on higher firmware versions','비교 가능한 차량이 부족하거나 버전이 미확인입니다.':'Insufficient observations or unknown firmware.',
+  '전송 완료':'Sent','전송 대기':'Pending','같은 국가·모델·연식의 다른 참여 차량 20대 이상이 기준입니다. 실제 업데이트 가능 여부나 확률을 의미하지 않습니다.':'Compared with at least 20 other vehicles of the same model, year and country. This does not establish update eligibility or probability.',
+  '내 차량 버전 비교':'Compare my version','최신 기록 다시 전송':'Resend latest reading','Radar 요청 실패 · 다시 시도하세요.':'Radar request failed. Please retry.',
+  'FSD 버전':'FSD version','미확인':'Unknown',
+  '커뮤니티 통계':'Community statistics','꺼짐':'Off','참여하지 않음':'Do not participate','참여 중':'Opted in','참여 중 · ID 동기화 대기':'Opted in · ID sync pending',
+  '이 차량의 중복 집계를 막기 위한 랜덤 ID를 뮤즈 VM에 저장하고 개인 D1에 백업합니다. Radar 전송은 별도 동의가 필요합니다.':'A random ID prevents duplicate counts for this vehicle. Your VM and D1 keep it. Radar sharing requires separate consent.',
+  '철회하면 개인 D1에서 즉시 삭제하고 다음 동기화 때 VM에서도 삭제합니다.':'Withdrawing deletes the ID from D1 immediately and from the VM on the next sync.',
+  '참여 철회 및 ID 삭제':'Withdraw and delete ID','이 차량의 통계 참여 설정과 ID 저장에 동의하시겠어요?':'Save this vehicle’s participation setting and ID?',
+  '동의하고 이 차량만 참여':'Agree and opt in this vehicle',
+  '내 차고':'My Garage',
+  '배터리 잔량':'Battery level','기록 간 주행거리':'Distance between readings','차트를 그릴 기록이 부족합니다.':'More readings are needed for this chart.',
   '파트너 인증 후 공개 키 조회가 거부됐습니다. 재등록 전에 기존 Tesla 앱과 아래 허용 출처를 확인하세요.':'Public key lookup was denied after partner authentication. Check the existing Tesla app and allowed origin below before registering again.',
   '개인 차량 연결':'Personal vehicle connection',
   '비밀번호와 인증 주소는 채팅에 공유하지 마세요.':'Keep passwords and authorization links out of chat.',
@@ -26,7 +40,9 @@ const phrases = {
   '한국 시각 기준 이번 달 누적액입니다. 설치 전 사용량, 다른 앱과 명령 도구의 내부 요청은 반영되지 않습니다. 목록 과금 여부와 실제 청구 기준에 따라 차이가 날 수 있습니다.':'Month to date in Korea time. Earlier usage, other apps and internal command requests are excluded. Actual Tesla charges may differ.',
   'Tesla 개발자 포털에서 확인':'Open Tesla developer portal',
   '아직 기록이 없습니다':'No readings yet','뮤즈에서 차량 상태를 조회한 뒤 기록 동기화를 요청하세요.':'Ask Muse to read vehicle status and sync the history.',
-  '기록이 없습니다':'No readings','기존 기록 · 차량 미지정':'Earlier history · Unassigned','차량 선택':'Select vehicle','기록 보기':'View history','JSON 저장':'Save JSON',
+  '기록이 없습니다':'No readings','기존 기록 · 차량 미지정':'Earlier history · Unassigned','차량 선택':'Select vehicle','기록 보기':'View history','CSV 다운로드':'Download CSV','전날 대비':'vs. previous day','전체 기록':'All readings','최근 기록':'Recent readings',
+  '기록 시각':'Recorded at','충전 상태':'Charging state','충전량':'Charge added','위도':'Latitude','경도':'Longitude',
+  '이번 달 API 무료 한도':'Monthly API credit','남음':'left','전체 차량 기준':'All vehicles',
   '1년':'1 year','5년':'5 years','무제한':'Unlimited','기록 보유기간':'History retention','모든 차량의 D1 기록':'D1 history for all vehicles',
   '기간이 지난 기록은 즉시 삭제되며 복구할 수 없습니다.':'Expired readings will be deleted immediately and cannot be restored.',
   '보유기간 저장':'Save retention period','Tesla 요청을 확인하세요':'Check the Tesla request',
@@ -85,9 +101,9 @@ export function preferredLanguage(header) {
   }).filter(x=>['ko','en'].includes(x.lang)&&x.weight>0&&x.weight<=1);
   return choices.sort((a,b)=>b.weight-a.weight)[0]?.lang || 'en';
 }
-export function localizedWorker(worker,access,screen) {
+export function localizedWorker(worker,access,screen,decorate=s=>s) {
   const make=(language,translate)=> {
-    const code=translate(worker).replace("'INSTALL_SCREEN'",()=>JSON.stringify(translate(screen)))
+    const code=translate(worker).replace("'INSTALL_SCREEN'",()=>JSON.stringify(decorate(translate(screen))))
       .replace('export default {async fetch','return {async fetch');
     return 'const '+language+'Site=(()=>{\n'+translate(access)+'\n'+code+'\n})();';
   };

@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import {draft,places} from '../lib/navigation.js';
-import {listPlans,proposePlan,changePlan} from '../lib/reservations.js';
 import { liveVaultKey, vaultStatus } from '../lib/vault.js';
 import { changeBudget, notifyBudget } from '../lib/budget.js';
 import { budgetStatus } from '../lib/usage.js';
@@ -8,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { resolve } from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { startMobile, receiveMobile, uploadHistory, uploadUsage, historySummary } from '../lib/mobile.js';
+import { startMobile, receiveMobile, uploadHistory, uploadUsage, historySummary, originalCapacity, syncStatistics } from '../lib/mobile.js';
 import { configure, defaults, setDefaults, tick } from '../lib/schedule.js';
 import { Store } from '../lib/store.js';
 import { Auth } from '../lib/auth.js';
@@ -17,7 +16,7 @@ import { Agent } from '../lib/agent.js';
 import { createDispatcher, runStdio } from '../lib/mcp.js';
 import { catalog } from '../lib/tools.js';
 import { check, failure, AgentError, limitValue } from '../lib/common.js';
-const help = `NAALab Drive 0.6.2 — Node.js 24, no npm dependencies, one user per VM
+const help = `NAALab Drive 0.6.10 — Node.js 24, no npm dependencies, one user per VM
 
 node bin/nva.js [--demo] [--data-dir PATH] COMMAND
 
@@ -29,6 +28,9 @@ vehicles [--refresh]           Authorized vehicles; first call fetches the list
 location on|off --vehicle ID  Opt in per vehicle to GPS snapshots and Pages sync
 select --vehicle ID            Set the default vehicle for reads and sync
 snapshot [--vehicle ID] [--refresh]  Local state; --refresh reads live or Tesla cached data
+statistics sync --vehicle ID   Reconcile community preference with personal D1 only
+capacity status --vehicle ID   Read the original usable kWh from personal Pages
+capacity init --vehicle ID --kwh NUMBER  Fill only if missing, no Tesla request
 summary --vehicle ID [--from YYYY-MM-DD --to YYYY-MM-DD]  D1 aggregates (KST)
 logs --vehicle ID [--limit N]  Saved snapshots (default 50, max 1000)
 export --vehicle ID --out FILE [--limit N]  Create JSONL file without overwriting
@@ -50,10 +52,6 @@ route add --vehicle ID --destination TEXT [--place-id ID | --lat LAT --lon LON] 
 route show|clear|remove|resolve --vehicle ID [--index N] [--place-id ID | --lat LAT --lon LON]
 route search --destination TEXT  Optional host-configured Google Places
 route request --vehicle ID --key KEY    Freeze draft for owner confirmation
-reservation request --vehicle ID --command NAME [--value NUMBER] --key KEY
-                    (--at YYYY-MM-DDTHH:mm | --time HH:mm --days 1,2,3,4,5) KST
-reservation approve ID --confirm FINGERPRINT --user-confirmed
-reservation list | cancel ID    Only approved climate and charging plans can run
 command capability --vehicle ID  Check Tesla signing requirement and pairing
 command history --vehicle ID   Local command requests and results
 command request --vehicle ID --command NAME [--value NUMBER] --key IDEMPOTENCY_KEY
@@ -66,7 +64,7 @@ keygen                         Generate vault key for a user-controlled secret s
 
 Allowed commands: navigate --destination TEXT (--lat LAT --lon LON | --place-id ID), door_lock, auto_conditioning_start, auto_conditioning_stop,
 charge_start, charge_stop, door_unlock, trunk_open, frunk_open,
-set_temps --value 22.5, set_charge_limit --value 80. Only climate and charging can be scheduled. No driving.
+set_temps --value 22.5, set_charge_limit --value 80. Immediate commands only. No driving.
 Demo is isolated from live credentials and makes no external requests.
 `;
 async function readSecretInput() {
@@ -77,12 +75,13 @@ async function readSecretInput() {
 async function main() {
   check(Number(process.versions.node.split('.')[0]) === 24, 'node_version_required', 'Use Node.js 24.x (built-in SQLite required).');
   const { values: opts, positionals: args } = parseArgs({ allowPositionals: true, options: {
-    lat:{type:'string'},lon:{type:'string'},destination:{type:'string'},index:{type:'string'},'place-id':{type:'string'},at:{type:'string'},time:{type:'string'},'vm-signing':{type:'boolean'}, from:{type:'string'}, to:{type:'string'}, vehicles: {type:'string'}, 'read-minutes': {type:'string'}, 'sync-minutes': {type:'string'},
+    kwh:{type:'string'},lat:{type:'string'},lon:{type:'string'},destination:{type:'string'},index:{type:'string'},'place-id':{type:'string'},'vm-signing':{type:'boolean'}, from:{type:'string'}, to:{type:'string'}, vehicles: {type:'string'}, 'read-minutes': {type:'string'}, 'sync-minutes': {type:'string'},
     demo: { type: 'boolean', default: false }, 'data-dir': { type: 'string' }, refresh: { type: 'boolean', default: false }, vehicle: { type: 'string' }, limit: { type: 'string' }, command: { type: 'string' }, value:{type:'string'}, key: { type: 'string' }, confirm: { type: 'string' }, 'user-confirmed': { type: 'boolean', default: false }, out: { type: 'string' }, days: { type: 'string' }, help: { type: 'boolean', short: 'h' }
   } });
   const action = args[0];
+  check(opts.kwh===undefined || (action==='capacity' && args[1]==='init' && /^\d+(?:\.\d{1,2})?$/.test(opts.kwh)),'invalid_usable_kwh');
   check(!opts['vm-signing'] || (action==='vault' && args[1]==='init'),'invalid_vault_option');
-  check(opts.value===undefined || (['command','reservation'].includes(action) && args[1]==='request' && /^[0-9]+(?:\.[0-9]+)?$/.test(opts.value)), 'invalid_command_value');
+  check(opts.value===undefined || (action==='command' && args[1]==='request' && /^[0-9]+(?:\.[0-9]+)?$/.test(opts.value)), 'invalid_command_value');
   if(opts.lat!==undefined || opts.lon!==undefined){
     check([opts.lat,opts.lon].every(v=>typeof v==='string' && /^-?\d+(?:\.\d+)?$/.test(v)) && opts['place-id']===undefined,'invalid_coordinates');
     opts.lat=Number(opts.lat);
@@ -91,7 +90,6 @@ async function main() {
   check((opts['place-id']===undefined && opts.lat===undefined) || (action==='route' && ['add','resolve'].includes(args[1])) ||
     (action==='command' && args[1]==='request' && opts.command==='navigate' && opts.destination!==undefined),'unexpected_place_id');
   check(opts.destination===undefined || action==='route' || (action==='command' && args[1]==='request' && opts.command==='navigate'),'unexpected_destination');
-  check((opts.time===undefined && opts.at===undefined) || (action==='reservation' && args[1]==='request'),'unexpected_schedule');
   if (!action || action === 'help' || opts.help) { process.stdout.write(help); return; }
   const print = data => process.stdout.write(JSON.stringify(data, null, 2) + '\n');
   if (action === 'keygen') { check(!process.env.NVA_MUSE_DATA_ROOT && process.stdout.isTTY,'use_host_vault'); process.stdout.write(randomBytes(32).toString('base64') + '\n'); return; }
@@ -153,6 +151,21 @@ async function main() {
       }
       case 'select': print(agent.select(opts.vehicle)); break;
       case 'snapshot': await withBudget(()=>agent.snapshot({ vehicle_id: input.vehicle_id, refresh: opts.refresh })); break;
+      case 'statistics': {
+        check(auth && process.env.NVA_MUSE_DATA_ROOT,'use_live_muse_launcher');
+        check(args.length===2 && args[1]==='sync','invalid_statistics_action');
+        const car=agent.vehicle(opts.vehicle);
+        print(await syncStatistics(store,car.id,readFileSync(resolve(process.env.NVA_MUSE_DATA_ROOT,'mobile-signing.pem'))));
+        break;
+      }
+      case 'capacity': {
+        check(auth && process.env.NVA_MUSE_DATA_ROOT,'use_live_muse_launcher');
+        check(args.length===2 && (args[1]==='status' || (args[1]==='init' && opts.kwh!==undefined)),'invalid_capacity_action');
+        const car=agent.vehicle(opts.vehicle);
+        print(await originalCapacity(store,car.id,readFileSync(resolve(process.env.NVA_MUSE_DATA_ROOT,'mobile-signing.pem')),
+          args[1]==='init'?Number(opts.kwh):undefined));
+        break;
+      }
       case 'summary': {
         check(auth && process.env.NVA_MUSE_DATA_ROOT,'use_live_muse_launcher');
         const car=agent.vehicle(input.vehicle_id);
@@ -175,12 +188,6 @@ async function main() {
         if(args[1]==='search') { check(!opts.demo,'live_only'); print(await places(opts.destination,process.env.NVA_GOOGLE_PLACES_KEY)); }
         else print(draft(agent,args[1],opts));
         break;
-      case 'reservation':
-        if(args[1]==='list') print({reservations:listPlans(store)});
-        else if(args[1]==='request') print(proposePlan(agent,opts));
-        else if(['approve','cancel'].includes(args[1])) print(changePlan(agent,args[1],args[2],opts));
-        else throw new AgentError('unknown_reservation_action');
-        break;
       case 'schedule':
       case 'sync': {
         check((opts.demo && action==='schedule' && args[1]==='tick') || (auth && process.env.NVA_MUSE_DATA_ROOT), 'use_live_muse_launcher');
@@ -202,10 +209,7 @@ async function main() {
           else if (args[1] === 'defaults') print(setDefaults(store,opts));
           else if (args[1] === 'set') print(configure(store,agent,opts));
           else if (args[1] === 'tick') {
-            const controls=await agent.runDue();
-            const report=await tick(store,agent,upload,syncUsage);
-            if (controls.length && !report.budget && !opts.demo) report.budget=await notifyBudget(store);
-            print({...report,controls});
+            print(await tick(store,agent,upload,syncUsage));
           }
           else if (args[1] === 'stop') {
             const stopped = {...store.getMeta('schedule'),enabled:false};

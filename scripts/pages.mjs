@@ -1,3 +1,4 @@
+import {custom,customizeScreen,setName} from './custom.mjs';
 import { localizedPasskey, localizedWorker } from './localize.mjs';
 import { generateKeyPairSync, createPrivateKey, createPublicKey } from 'node:crypto';
 import { installVault } from '../lib/vault.js';
@@ -41,6 +42,7 @@ function ensureKey(path) {
 }
 
 function prepare(mobile, update = false) {
+  const profile=mobile?custom(root):null;
   const cloudflare = update ? savedResources() : installationResources();
   if (update) {
     requireValue(cloudflare, 'existing_cloudflare_settings_required');
@@ -52,13 +54,15 @@ function prepare(mobile, update = false) {
   mkdirSync(join(dir, '.well-known/appspecific'), { recursive: true });
   writeFileSync(join(dir, resource), key.export({ format: 'pem', type: 'spki' }));
   for (const file of ['index.html', 'callback.html', '_headers']) {
-    copyFileSync(new URL('../templates/pages/' + file, import.meta.url), join(dir, file));
+    const source=new URL('../templates/pages/'+file,import.meta.url);
+    if(file==='_headers') copyFileSync(source,join(dir,file));
+    else writeFileSync(join(dir,file),readFileSync(source,'utf8').replaceAll('GARAGE_NAME',()=>profile?.settings.name??'내 차고'));
   }
   if (mobile) {
     const verifier = ensureKey(join(root, 'mobile-signing.pem'));
     const encode = value => value.export({ type:'spki', format:'der' }).toString('base64');
     const screen = readFileSync(new URL('../templates/mobile/screen.html',import.meta.url),'utf8');
-    const home = screen.replace('{{TITLE}}','뮤즈에서 연결을 시작하세요')
+    const home = customizeScreen(screen,profile).replace('{{TITLE}}','뮤즈에서 연결을 시작하세요')
       .replace('{{BODY}}','<p>내 뮤즈 대화에서 아래 문구를 보내고 새로 받은 링크를 휴대폰으로 열어 주세요.</p><blockquote>Tesla 연결 링크 만들어 줘</blockquote><small>링크는 10분 동안 사용할 수 있습니다.</small><a href="/dashboard">차량 기록 보기</a>');
     writeFileSync(join(dir,'index.html'),home);
     writeFileSync(join(dir,'_headers'),readFileSync(new URL('../templates/pages/_headers',import.meta.url),'utf8')
@@ -69,7 +73,8 @@ function prepare(mobile, update = false) {
     const battery = readFileSync(new URL('../lib/battery.js',import.meta.url),'utf8');
     const access = readFileSync(new URL('../templates/mobile/access.js',import.meta.url),'utf8');
     const library = readFileSync(new URL('../templates/mobile/webauthn.txt',import.meta.url),'utf8');
-    writeFileSync(join(dir,'_worker.js'),[library,battery,localizedWorker(worker,access,screen)].join('\n'),{flag:'wx'});
+    const presentation='const appearance='+JSON.stringify({name:profile.settings.name,revision:profile.revision,layout:profile.settings.layout,charts:profile.settings.charts,logo:profile.settings.logo})+';';
+    writeFileSync(join(dir,'_worker.js'),[library,battery,presentation,localizedWorker(worker,access,screen,s=>customizeScreen(s,profile))].join('\n'),{flag:'wx'});
   }
   return { upload_directory: dir, signing_key_file: keyPath, cloudflare, needs_adoption: !cloudflare };
 }
@@ -84,10 +89,22 @@ async function verifyLogin(domain) {
   requireValue(/^[a-z0-9][a-z0-9-]*\.pages\.dev$/.test(domain),'expected_production_pages_dev_hostname');
   const res=await request('https://'+domain+'/dashboard',{headers:{'Cache-Control':'no-cache'}});
   const html=await res.text();
+  const profile=custom(root);
+  if(profile.enabled) requireValue(res.headers.get('X-NAALab-Custom')===profile.revision,'production_custom_mismatch');
   requireValue(res.status===200 && html.includes('action="/login"') && html.includes('type="password"'),
     'production_login_unavailable');
 }
 async function run() {
+  if(action==='custom-name'){
+    requireValue(domain && !extra.length && savedResources(),'expected_display_name_and_existing_site');
+    const {file,enabled,revision}=setName(root,domain);
+    return {file,enabled,revision};
+  }
+  if(['custom-init','custom-check'].includes(action)){
+    requireValue(!domain && !extra.length && savedResources(),'existing_cloudflare_settings_required');
+    const {file,enabled,revision}=custom(root,action==='custom-init');
+    return {file,enabled,revision};
+  }
   // ZIP entry points bypass manage.mjs. Inspect before installationResources()
   // writes cloudflare.json, and keep vault initialization outside the upload.
   const fresh=['mobile','mcp-new'].includes(action) && !process.env.NVA_MANAGED_PREPARATION &&
@@ -145,8 +162,10 @@ async function run() {
   requireValue(pem.trimStart().startsWith('-----BEGIN PUBLIC KEY-----') && local.equals(createPublicKey(pem)), 'published_key_mismatch');
   if (action==='check-release' || action==='check-update') {
     requireValue(site.headers.get('X-NAALab-Release')===version,'production_version_mismatch');
+    const profile=custom(root);
+    if(profile.enabled) requireValue(site.headers.get('X-NAALab-Custom')===profile.revision,'production_custom_mismatch');
     if (action==='check-update') await verifyLogin(domain);
-    return {domain,version,published_key_matches:true,login_verified:action==='check-update'};
+    return {domain,version,custom_revision:profile.revision,published_key_matches:true,login_verified:action==='check-update'};
   }
   if (action === 'check-site') return { domain, published_key_matches: true };
   const { NVA_CLIENT_ID: client_id, NVA_CLIENT_SECRET: client_secret, NVA_REGION: region } = process.env;

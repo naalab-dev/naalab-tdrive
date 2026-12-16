@@ -4,70 +4,72 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>NAALab Drive</title>
+<title>GARAGE_NAME</title>
 <style>
+:root{color-scheme:light;--canvas:#e4e7eb;--paper:#f8f9fa;--panel:#fff;--ink:#151a22;--muted:#586574;--line:#dce2e9;--accent:#087c66;--error:#a63523;--warn:#714612;--tint:#fff3dd}
+@media (prefers-color-scheme: dark){
+:root{color-scheme:dark;--canvas:#090c11;--paper:#11151c;--panel:#1a202a;--ink:#f2f5f8;--muted:#a0adbd;--line:#303845;--accent:#6ce0c2;--error:#ffafa4;--warn:#ffdc98;--tint:#3c3020}
+}
 *{box-sizing:border-box}
-body{margin:0;background:#edf1f4;color:#14222e;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-main{max-width:484px;margin:clamp(24px,7vh,84px) auto;padding:0 16px 24px}
-header{display:flex;align-items:center;gap:11px;margin:0 4px 20px;font-size:14px;letter-spacing:.13em;font-weight:800}
-i{display:inline-block;width:21px;height:20px;transform:skew(-20deg);border:6px solid #10685e;border-width:0 6px;position:relative}
-i:before{content:"";position:absolute;inset:0 2px;transform:skew(39deg);background:#10685e}
-article{border-radius:25px;box-shadow:0 16px 50px #16334d12,0 1px 4px #16334d09;background:white;overflow:hidden}
-.hero{position:relative;isolation:isolate;overflow:hidden;padding:32px 26px 28px;background:radial-gradient(ellipse at 100% 0%,#215f61,transparent 65%),#0e2433;color:white}
-.orbit,.orbit:before,.orbit:after{position:absolute;border:1px solid #84e4c854;border-radius:50%}
-.orbit{height:152px;width:152px;right:-25px;top:-65px;z-index:-1;box-shadow:0 0 0 22px #67dbc20b}
-.orbit:before,.orbit:after{content:"";inset:20px}
-.orbit:after{inset:-22px}
-.orbit b{position:absolute;bottom:20px;left:19px;width:9px;height:9px;border-radius:50%;background:#8bffdc;box-shadow:0 0 16px #74ffdb}
-.hero small{color:#87e5cc;font-weight:600;font-size:13px}
-h1{font-size:clamp(24px,6vw,30px);line-height:1.32;letter-spacing:-.045em;margin:15px 0 0}
-section{padding:25px 26px 30px}
-p{margin:0 0 16px;color:#465865}
-section>:last-child{margin-bottom:0}
-dl{margin:0 0 23px;padding-bottom:15px;border-bottom:1px solid #e4eaed}
-dl div{display:flex;gap:16px;justify-content:space-between;padding:5px 0;font-size:14px}
-dt{color:#61717c;flex:none}dd{margin:0;text-align:right;font-weight:600}
-label,summary{font-weight:600;font-size:15px}
-input,button,select{display:block;width:100%;padding:15px;border:1px solid #b5c4ce;border-radius:13px;font:inherit;margin:7px 0 15px;background:white;color:inherit}
-input:focus,button:focus-visible,summary:focus-visible{outline:3px solid #53c7aa;outline-offset:3px}
-button{cursor:pointer;font-weight:650;background:#086858;color:white;border:0;margin-bottom:0}
-button:hover{background:#075347}
-details{margin-top:22px}
-summary{cursor:pointer;color:#42616a}
-details p,section small{display:block;color:#586b76;font-size:14px;margin:12px 0}
-details button{background:#e6f4f0;color:#07594c}
-details button:hover{background:#d4ece6}
-blockquote{margin:16px 0;background:#eef7f4;color:#07584c;border-radius:14px;padding:17px;font-weight:650}
-footer{margin:18px auto;text-align:center;color:#536876;font-size:13px}
-@media(max-width:360px){section,.hero{padding:22px 19px}main{padding:0 10px}}
-a{display:block;color:#076657;font-weight:650;text-align:center;padding:14px;background:#e6f4f0;border-radius:12px;margin-top:20px}
-.stats{display:flex;justify-content:space-between;gap:10px;color:#526571;font-size:14px;padding:16px 0}
-.stats strong{display:block;font-size:clamp(19px,5vw,26px);color:#102e39}
-h2{font-size:18px;margin:16px 0 4px}
-.months{display:block;width:100%;margin:15px 0 4px;font-variant-numeric:tabular-nums}
-table{font-size:clamp(11px,3.15vw,14px);width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-td,th{text-align:right;padding:10px 1px;border-bottom:1px solid #e2eaec}
-td:first-child,th:first-child{text-align:left}
-.actions{display:flex;gap:10px;margin-bottom:20px}.actions button{margin:0;font-size:14px;padding:11px}.actions button+button{background:#e6f4f0;color:#07594c}
-button.soft{background:#eaf2f4;color:#234653}
-button:disabled{opacity:.65}
-.error,#notice{color:#a63523;font-size:14px;margin-top:14px}
-#notice:empty{display:none}
-.health{margin-top:20px;background:#ecf7f3;padding:16px;border-radius:16px}
-.health h2{margin:0}.health h2 small{display:inline;font-weight:500}
-.health strong{display:block;font-size:36px;line-height:1.35;color:#086858}
-.health span,.health>small{display:block;font-size:13px;margin:4px 0}
-.usage{margin:20px 0;padding:17px;background:#f0f7f6;border:1px solid #d9eae6;border-radius:17px;font-size:14px;font-variant-numeric:tabular-nums}
-.usage h2{margin:0 0 12px;color:#133c41}.usage h2 small,.usage small{font-weight:500;font-size:12px;margin:3px 0;color:#4e696c}
-.usage-line{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin:5px 0}
-.usage .balance{color:#066254;border-top:1px solid #c7e1db;padding-top:9px;margin-top:10px;font-weight:650}
-.balance b{font-size:21px}.usage progress{display:block;width:100%;height:9px;accent-color:#0c7664;margin:8px 0}
-.usage progress+div{font-size:12px}.usage details{margin-top:12px}.usage p{margin:9px 0}
-.usage p.budget-note{padding:10px;background:#fff3dd;color:#714612;border-radius:10px;font-weight:600}
-html[lang=en] body{word-break:normal}html[lang=en] .usage-line span{max-width:70%}
+body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere}
+html[lang=en] body{word-break:normal}
+main{max-width:var(--width,484px);margin:clamp(18px,5vh,54px) auto;padding:0 16px}
+article{padding:24px;background:var(--paper);border-radius:26px;box-shadow:0 14px 34px #17243312}
+header{font-size:23px;letter-spacing:-.045em;font-weight:730;padding-bottom:18px;border-bottom:1px solid var(--line)}
+h1{font-size:21px;line-height:1.3;letter-spacing:-.035em;margin:26px 0 6px}
+h2{font-size:16px;margin:22px 0 6px;line-height:1.35}
+p,small,footer,dt,summary{color:var(--muted)}p{margin:0 0 18px}
+small{display:block;font-size:12px;margin-top:10px}
+input,button,select,a{display:block;width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;font:inherit;background:var(--panel);color:inherit;margin:9px 0}
+input,select{font-size:16px}input[type=checkbox]{display:inline;width:auto;vertical-align:middle;margin-right:8px;accent-color:var(--accent)}
+button,summary,select,a{cursor:pointer}button,a{font-weight:620;text-align:center;text-decoration:none}
+button{background:var(--ink);color:var(--paper);border-color:transparent}
+button.soft,details button{background:var(--panel);color:var(--ink);border-color:var(--line)}
+button:hover,a:hover{opacity:.86}button:disabled{opacity:.6}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+label,summary{font-size:14px;font-weight:570}
+details{margin:14px 0}details p,details label{font-size:13px;margin:12px 0}
+blockquote,dl{margin:16px 0;padding:14px;background:var(--panel);border-radius:14px;border:1px solid var(--line)}
+dl div,.usage-line,.top,.meter,.pick,.chart-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+dl div{font-size:14px;padding:5px 0}dt{flex:none}dd{margin:0;text-align:right;font-weight:600}
+.error,#notice{color:var(--error);font-size:14px;margin:12px 0}#notice:empty{display:none}
+form[action="/login"] label{display:block;font-size:0}form[action="/login"] input{margin-top:22px}input::placeholder{color:var(--muted);opacity:1}
+#notice+small{text-align:center;margin:22px 0}
+footer{text-align:center;font-size:11px;letter-spacing:.02em;margin-top:24px}
+article:not(:has(.top)) footer{padding-top:16px;border-top:1px solid var(--line)}
+article:has(.top) h1,.sr{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap}
+article:has(.top) header{border:none;padding:0 44px 0 0}
+article{position:relative}.account{position:absolute;top:20px;right:19px;width:36px;height:36px;padding:6px;border:0;background:none;color:var(--muted);margin:0}
+.top{border-bottom:1px solid var(--line);padding:12px 0;flex-wrap:wrap}
+.pick{max-width:100%;min-width:0;gap:5px}.pick label{min-width:0;flex:1}
+.pick select{font-weight:650;padding:6px 0;margin:0;border:none;background:var(--paper);text-overflow:ellipsis;max-width:100%}
+.pick button{border-radius:8px;font-size:12px;white-space:nowrap;width:auto;padding:5px 9px;margin:0}
+.top small{margin:0;font-size:12px}.stats{display:grid;grid-template-columns:1fr 1.15fr;gap:14px;margin:22px 0;color:var(--muted);font-size:13px}
+.stats>div+div{border-left:1px solid var(--line);padding-left:18px}
+.stats strong{display:block;font-size:clamp(24px,7vw,33px);font-weight:650;color:var(--ink);letter-spacing:-.045em;line-height:1.3;margin-top:4px}
+em{font-size:15px;font-style:normal;font-weight:550;letter-spacing:0;margin-left:3px}
+.stats small{margin:5px 0 0}
+progress{display:block;width:100%;height:8px;accent-color:var(--accent);border:none;border-radius:6px;background:var(--line);overflow:hidden}
+progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:var(--accent);border-radius:6px}
+progress::-moz-progress-bar{background:var(--accent)}.stats progress{width:86%;height:6px;margin-top:11px}
+.health,.readings{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin:18px 0 10px}
+.health h2,.readings h2{margin:0;font-size:15px}.health strong{color:var(--accent);font-size:25px;letter-spacing:-.045em}
+.health span,.health small{color:var(--muted);font-size:12px}.health p{font-size:13px;margin:10px 0 0}
+.months,.readings svg{display:block;width:100%;margin-top:10px}.months text{fill:var(--muted)}
+.months .trend,.months circle{stroke:var(--accent)}.months circle{fill:var(--panel)}.months g:last-child circle{fill:var(--accent)}
+.readings small{display:flex;justify-content:space-between}.brand-logo{max-width:120px;max-height:50px;margin:10px 0}
+table{font-size:clamp(11px,3.1vw,13px);width:100%;border-collapse:collapse}
+td,th{text-align:right;padding:11px 1px;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--muted)}td:first-child,th:first-child{text-align:left}td:first-child{white-space:nowrap}
+td:last-child{font-weight:600}.usage{font-size:13px;margin:18px 0}
+.usage-line{margin:6px 0}.usage h2{margin:0 0 12px;font-size:14px}.usage h2 small{display:inline;margin-left:4px}
+.usage .balance{color:var(--accent);font-weight:650}.usage progress{margin:10px 0}.usage p{margin:10px 0}
+summary .meter{display:inline-flex;width:calc(100% - 25px);color:var(--ink);font-size:13px}.meter b{color:var(--accent)}
+.budget-note{padding:10px;background:var(--tint);color:var(--warn);border-radius:10px}
+.tools{border-top:1px solid var(--line);margin-top:16px;padding-top:6px}.tools button,.tools a{font-size:13px;padding:10px}
+@media(max-width:500px){main{padding:0;margin:0}body{background:var(--paper)}article{min-height:100svh;box-shadow:none;border-radius:0;padding:22px}}
+@media(max-width:365px){article{padding:17px}.stats{gap:8px}.stats>div+div{padding-left:11px}.health{padding:12px}.account{top:14px;right:12px}}
 </style>
 </head>
-<body><main><header><i aria-hidden="true"></i>NAALab Drive</header>
-<article><div class="hero"><div class="orbit" aria-hidden="true"><b></b></div><small>개인 차량 연결</small><h1>{{TITLE}}</h1></div>
-<section>{{BODY}}</section></article>
-<footer>비밀번호와 인증 주소는 채팅에 공유하지 마세요.</footer></main></body></html>
+<body><main><article><header>GARAGE_NAME</header><h1>{{TITLE}}</h1>
+<section>{{BODY}}</section><footer>© NAALab</footer></article></main></body></html>

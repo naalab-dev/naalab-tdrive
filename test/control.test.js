@@ -168,16 +168,20 @@ test('place search distinguishes missing, unique and ambiguous matches without s
   assert.deepEqual(many.candidates.map(p=>p.label),['중앙역 · 안산시','중앙역 · 부산시']);
 });
 
-test('GPS remains single only and a multi-stop draft blocks stale single commands',async t=>{
+test('GPS requires explicit multi-stop mode and blocks stale single commands',async t=>{
   const {agent,calls}=fixture(t);
   draft(agent,'add',{vehicle,destination:'A',lat:37.55,lon:126.97});
   const r=draft(agent,'request',{vehicle,key:'gps'});
-  assert.deepEqual(controlArgs('navigate',undefined,r.stops).body,{lat:37.55,lon:126.97,order:1});
+  assert.deepEqual(controlArgs('navigate',undefined,r.stops).body,{lat:37.55,lon:126.97,order:0});
   const route=draft(agent,'add',{vehicle,destination:'B',lat:0,lon:-70});
-  assert.equal(route.needs_resolution,true);
-  assert.throws(()=>draft(agent,'request',{vehicle,key:'gps2'}),{code:'multi_stop_requires_google_place_ids'});
+  assert.equal(route.needs_resolution,false);
+  assert.throws(()=>draft(agent,'request',{vehicle,key:'gps2'}),{code:'explicit_gps_required'});
+  assert.deepEqual(draft(agent,'request',{vehicle,key:'gps2',gps:true}).gps_orders,[0,2]);
   const schema=catalog({}).find(t=>t.name==='request_command').inputSchema;
-  assert.throws(()=>validate(schema,{vehicle_id:vehicle,command:'navigate',idempotency_key:'gps2',stops:route.stops}),{code:'invalid_navigation_stops'});
+  const input={vehicle_id:vehicle,command:'navigate',idempotency_key:'gps2',stops:route.stops};
+  validate(schema,input);
+  assert.throws(()=>validate(schema,{...input,stops:[route.stops[0],{label:'C',place_id:'placeC'}]}),{code:'invalid_navigation_stops'});
+  assert.throws(()=>agent.request({...input,stops:route.stops.toReversed()}),{code:'send_complete_draft_only'});
   for(const s of [{lat:90.1,lon:0},{lat:0,lon:181},{lat:NaN,lon:1},{lat:0},{lat:0,lon:1,place_id:'placeA'}]){
     assert.throws(()=>controlArgs('navigate',undefined,[{label:'B',...s}]));
   }
@@ -193,13 +197,13 @@ test('one ordered Tesla POST and no fallback on rejection',async()=>{
   }});
   const send=stops=>fleet.command(car,'navigate',undefined,'fleet_api',Infinity,stops);
   const gps=[1,2].map(n=>({label:'point'+n,lat:n,lon:-n}));
-  await assert.rejects(send(gps),{code:'multi_stop_requires_google_place_ids'});
+  await assert.rejects(send([...gps,{label:'X',place_id:'placeX'}]),{code:'resolve_all_gps_coordinates'});
   assert.equal((await send(gps.slice(0,1))).accepted_stops,1);
   const ids=['A','C','B'].map(label=>({label,place_id:'place'+label}));
   assert.equal((await send(ids)).accepted_stops,3);
   await assert.rejects(send(ids),{code:'command_result_unknown'});
   const bundled=['navigation_waypoints_request',{waypoints:'refId:placeA,refId:placeC,refId:placeB'}];
-  assert.deepEqual(sent,[['navigation_gps_request',{lat:1,lon:-1,order:1}],bundled,bundled]);
+  assert.deepEqual(sent,[['navigation_gps_request',{lat:1,lon:-1,order:0}],bundled,bundled]);
 });
 
 test('plan and private Radar lookups preserve order and prevent split sends',async t=>{
@@ -338,4 +342,48 @@ test('saved Radar permission spans drafts and revocation stops remaining lookups
   assert.equal(n,1);
   assert.deepEqual(draft(agent,'show',{vehicle}),original);
   assert.equal(calls.length,0);
+});
+
+test('GPS replaces then appends in order and counts each POST against the budget',async t=>{
+  const {store}=fixture(t,true);
+  const sent=[],auth={store,accessToken:async()=>'mock',config:()=>({audience:'https://mock.invalid'})};
+  const fleet=new Fleet({auth,env:{NVA_ENABLE_COMMANDS:'1'},fetchImpl:async(url,opts)=>{
+    assert.ok(url.endsWith('/command/navigation_gps_request'));
+    assert.equal(opts.method,'POST');
+    sent.push(JSON.parse(opts.body));
+    return Response.json({response:{result:true}});
+  }});
+  const stops=[1,2,3,4].map(n=>({label:'point'+n,lat:n,lon:-n}));
+  const send=()=>fleet.command(car,'navigate',undefined,'fleet_api',Infinity,stops);
+  const result=await send();
+  assert.equal(result.accepted_stops,4);
+  assert.equal(result.guidance_verified,false);
+  assert.deepEqual(sent,[{lat:1,lon:-1,order:0},{lat:2,lon:-2,order:2},{lat:3,lon:-3,order:2},{lat:4,lon:-4,order:2}]);
+  assert.equal(store.db.prepare("SELECT total FROM api_counts WHERE category='command'").get().total,4);
+  store.db.exec("UPDATE api_counts SET total=9997 WHERE category='command'");
+  await assert.rejects(send(),{gpsAccepted:0});
+  assert.equal(sent.length,4);
+});
+
+test('a failed second GPS POST stops the route, preserves progress and cannot be replayed',async t=>{
+  const {agent}=fixture(t);
+  let sent=0;
+  const auth={accessToken:async()=>'mock',config:()=>({audience:'https://mock.invalid'})};
+  const fleet=new Fleet({auth,env:{NVA_ENABLE_COMMANDS:'1'},fetchImpl:async()=>{
+    sent++;
+    if(sent===2)throw new Error('timeout');
+    return Response.json({response:{result:true}});
+  }});
+  agent.fleet.command=(v,c,x,m,d,stops)=>fleet.command(v,c,x,'fleet_api',Infinity,stops);
+  for(const n of [1,2,3])draft(agent,'add',{vehicle,destination:'stop'+n,lat:n,lon:-n});
+  const run=key=>draft(agent,'run',{vehicle,gps:true,key});
+  const first=run('ordered');
+  await assert.rejects(run('overlap'),{code:'navigation_in_progress'});
+  const r=await first;
+  assert.equal(r.status,'unknown');
+  assert.equal(r.result.accepted_stops,1);
+  assert.equal(r.result.stopped_at,2);
+  assert.equal(r.result.retry_allowed,false);
+  assert.equal((await run('ordered')).status,'unknown');
+  assert.equal(sent,2);
 });

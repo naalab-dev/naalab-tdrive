@@ -16,7 +16,7 @@ import { Agent } from '../lib/agent.js';
 import { createDispatcher, runStdio } from '../lib/mcp.js';
 import { catalog } from '../lib/tools.js';
 import { check, failure, AgentError, limitValue } from '../lib/common.js';
-const help = `naalab-tdrive 0.6.19 — Node.js 24, no npm dependencies, one user per VM
+const help = `naalab-tdrive 0.6.20 — Node.js 24, no npm dependencies, one user per VM
 
 node bin/nva.js [--demo] [--data-dir PATH] COMMAND
 
@@ -56,8 +56,8 @@ route add --vehicle ID --destination TEXT [--place-id ID | --lat LAT --lon LON] 
 route show|clear|remove|resolve --vehicle ID [--index N] [--place-id ID | --lat LAT --lon LON]
 route radar --destination TEXT [--lat LAT --lon LON] [--share-query]  Look up one Google ID via Radar
 route search --destination TEXT  Optional host-configured Google Places
-route run --vehicle ID --key KEY [--gps]  GPS replaces the route then appends each verified stop
-route request --vehicle ID --key KEY [--gps]    Freeze draft for owner confirmation
+route run --vehicle ID --key KEY [--gps | --google]  GPS by default, --google for verified place IDs
+route request --vehicle ID --key KEY [--gps | --google]    Freeze draft for owner confirmation
 command capability --vehicle ID  Check Tesla signing requirement and pairing
 command history --vehicle ID   Local command requests and results
 command run --vehicle ID --command NAME [--value NUMBER] --key KEY
@@ -70,7 +70,7 @@ command execute ID --confirm FINGERPRINT --user-confirmed
 mcp                            Local stdio MCP server, not an HTTP server
 keygen                         Generate vault key for a user-controlled secret store
 
-Allowed commands: navigate --destination TEXT (--lat LAT --lon LON | --place-id ID), door_lock, auto_conditioning_start, auto_conditioning_stop,
+Allowed commands: navigate --destination TEXT (--lat LAT --lon LON by default | --place-id ID for Google), door_lock, auto_conditioning_start, auto_conditioning_stop,
 charge_start, charge_stop, door_unlock, trunk_open, frunk_open, window_vent,
 set_temps --value 22.5, set_charge_limit --value 80. Immediate commands only. No driving.
 Demo is isolated from live credentials and makes no external requests.
@@ -83,12 +83,15 @@ async function readSecretInput() {
 async function main() {
   check(Number(process.versions.node.split('.')[0]) === 24, 'node_version_required', 'Use Node.js 24.x (built-in SQLite required).');
   const { values: opts, positionals: args, tokens } = parseArgs({ tokens:true, allowPositionals: true, options: {
-    gps:{type:'boolean'},'share-query':{type:'boolean'},kwh:{type:'string'},lat:{type:'string'},lon:{type:'string'},destination:{type:'string',multiple:true},index:{type:'string'},'place-id':{type:'string'},'vm-signing':{type:'boolean'}, from:{type:'string'}, to:{type:'string'}, vehicles: {type:'string'}, 'read-minutes': {type:'string'}, 'sync-minutes': {type:'string'},
+    google:{type:'boolean'},gps:{type:'boolean'},'share-query':{type:'boolean'},kwh:{type:'string'},lat:{type:'string'},lon:{type:'string'},destination:{type:'string',multiple:true},index:{type:'string'},'place-id':{type:'string'},'vm-signing':{type:'boolean'}, from:{type:'string'}, to:{type:'string'}, vehicles: {type:'string'}, 'read-minutes': {type:'string'}, 'sync-minutes': {type:'string'},
     demo: { type: 'boolean', default: false }, 'data-dir': { type: 'string' }, refresh: { type: 'boolean', default: false }, vehicle: { type: 'string' }, limit: { type: 'string' }, command: { type: 'string' }, value:{type:'string'}, key: { type: 'string' }, confirm: { type: 'string' }, 'user-confirmed': { type: 'boolean', default: false }, out: { type: 'string' }, days: { type: 'string' }, help: { type: 'boolean', short: 'h' }
   } });
   for(const name of ['lat','lon','place-id'])check(tokens.filter(t=>t.kind==='option' && t.name===name).length<=1,'use_route_plan_for_multiple_stops');
   const action = args[0];
-  check(!opts.gps || (action==='route' && args.length===2 && ['run','request'].includes(args[1])),'unexpected_gps_option');
+  const routeSend=action==='route' && args.length===2 && ['run','request'].includes(args[1]);
+  check(!opts.gps || routeSend,'unexpected_gps_option');
+  check(!opts.google || routeSend,'unexpected_google_option');
+  check(!(opts.gps && opts.google),'conflicting_navigation_methods');
   const radar=action==='route' && args[1]==='radar';
   const plan=action==='route' && args[1]==='plan';
   const radarAll=action==='route' && args[1]==='radar-all';

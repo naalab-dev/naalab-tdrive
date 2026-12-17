@@ -1,4 +1,4 @@
-# naalab-tdrive 0.6.19 · Muse installation guide / 뮤즈 설치 가이드
+# naalab-tdrive 0.6.20 · Muse installation guide / 뮤즈 설치 가이드
 
 프록시 VM에서는 Node.js 24.5 이상 24.x와 새 체크아웃의 루트 설치 프로그램을 사용합니다. 최종 확인만 실패했다면 [프록시 복구 절차](MUSE_INSTALL_KO.md#뮤즈-프록시와-최종-검증-복구)에 따라 기존 배포의 검증을 마칩니다.
 
@@ -87,7 +87,7 @@ Use pages custom-name only for an explicitly chosen public display name. Edit pr
 
 ## 차량 사양과 동기화
 
-1. VM과 개인 Pages를 모두 0.6.19로 업데이트합니다. 기존 D1에 `vehicle_specs`가 자동으로 생깁니다. 기존 키, 차량 기록, 출고 용량과 통계 참여 설정은 유지합니다. 이전 Pages에서 사양 저장 확인이 오지 않으면 대기열을 지우지 말고 먼저 Pages 버전을 확인합니다.
+1. VM과 개인 Pages를 모두 0.6.20로 업데이트합니다. 기존 D1에 `vehicle_specs`가 자동으로 생깁니다. 기존 키, 차량 기록, 출고 용량과 통계 참여 설정은 유지합니다. 이전 Pages에서 사양 저장 확인이 오지 않으면 대기열을 지우지 말고 먼저 Pages 버전을 확인합니다.
 2. 다음에 허용된 온라인 조회에서 기존 `vehicle_data` 요청에 `vehicle_config`를 포함합니다. 별도 Tesla 요청이나 차량 깨우기는 없습니다. 모델·트림·외장 색상·휠 종류는 응답에서 읽고 VIN은 VM 안에서만 해석해 연식과 생산 공장을 채우고 모델을 보완합니다. 생산 연도와 모델 연식은 **연식** 한 칸에 표시합니다. 일부 사양이 빠지거나 차량이 오프라인이면 기존 값을 유지합니다. 사양만 바뀌어도 다음 기록 동기화에 포함합니다.
 3. 개인 Pages에서 대상 차량의 **차량 사양**을 엽니다. 직접 입력한 값이 자동값보다 우선하며 지우고 저장하면 자동값으로 돌아갑니다. 판매 지역과 운행 국가는 각각 두 글자 코드(KR 등)로 입력합니다. 생산 공장이나 위치로 추정하지 않습니다. 사양과 출고 용량은 기록 보유기간과 별개로 유지됩니다.
 4. 설치 검증 후 또는 첫 사양 동기화 이후 다음 사용자 대화에서 `live capacity status --vehicle ID`의 `specs`를 확인합니다. 용량이 비어 있으면 `capacity_lookup`의 연식·모델·트림·판매 지역을 아래 절차에 사용합니다. 값이 null이면 누락된 조건만 확인합니다. VM의 `detected_specs`는 자동값만 포함하므로 Pages 수정값이 있는 D1을 우선합니다. 기존 용량은 자동 변경하지 않습니다.
@@ -95,7 +95,7 @@ Use pages custom-name only for an explicitly chosen public display name. Edit pr
 
 ## Vehicle specifications and sync
 
-1. Update both VM and personal Pages to 0.6.19. The existing personal D1 creates `vehicle_specs` automatically. Preserve credentials, records, capacity and consent. If the specs acknowledgment is missing, check the Pages version and keep the queue.
+1. Update both VM and personal Pages to 0.6.20. The existing personal D1 creates `vehicle_specs` automatically. Preserve credentials, records, capacity and consent. If the specs acknowledgment is missing, check the Pages version and keep the queue.
 2. The next authorized online read includes `vehicle_config` in the existing `vehicle_data` request. No extra Tesla call or wake. Read available model, trim, color and wheels. Decode year, factory and fallback model locally from the VIN. Use a single year field for model or production year. Missing fields and offline reads preserve prior values. Changed specifications alone trigger a queued record.
 3. Open **Vehicle specifications** for the selected vehicle. Owner edits override detected values until cleared and saved. Enter two-letter codes for the original sales market and operating country separately. Never infer either from factory or location. History retention does not expire settings or original capacity.
 4. After verification or on the next user conversation following the first sync, read `specs` with `live capacity status --vehicle ID`. For empty capacity use the year, model, trim and sales market from `capacity_lookup` below. If null, resolve missing details only. Prefer D1 edits over VM-only `detected_specs`. Never overwrite a saved baseline.
@@ -129,7 +129,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Radar 외부 전송과 버전 비교
 
-1. 기존 개인 Pages와 VM을 모두 0.6.19로 업데이트하고 설정과 인증을 검증합니다. 통합 사이트는 별도 운영하므로 뮤즈가 배포하거나 개인 D1을 통합 사이트에 연결하지 않습니다. 기존 참여자도 외부 전송은 꺼진 상태로 시작합니다.
+1. 기존 개인 Pages와 VM을 모두 0.6.20로 업데이트하고 설정과 인증을 검증합니다. 통합 사이트는 별도 운영하므로 뮤즈가 배포하거나 개인 D1을 통합 사이트에 연결하지 않습니다. 기존 참여자도 외부 전송은 꺼진 상태로 시작합니다.
 2. 소유자가 개인 Pages에서 차량을 선택하고 **커뮤니티 통계** 참여를 선택합니다. ID 대기 중에는 다음 기록 업로드를 기다리거나 뮤즈에 해당 차량의 통계 설정 동기화를 요청한 후 다시 엽니다.
 3. 소유자가 **Radar 외부 통계 참여**에서 모델·연식·국가 코드(한국은 KR)를 확인하고 동의 체크 후 **Radar 전송 시작**을 누릅니다. 뮤즈가 대신 동의하지 않습니다. 거절해도 개인 기능은 모두 유지됩니다.
 4. 개인 Pages가 현재 최신 기록과 이후 기록 업로드 때 랜덤 ID, 모델, 연식, 국가, 펌웨어와 FSD 버전을 [Radar](https://naalab-radar.pages.dev)에 보냅니다. 별도 무작위 인증키를 사용합니다. VIN, 차량명, 좌표, 주행·충전 기록, Tesla 인증정보는 보내지 않습니다. Radar에는 ID와 인증키 해시, 최신 신고와 수신·버전 상승 관측 시각이 저장됩니다. 전송 대기 시 최신 기록 다시 전송을 선택합니다. 추가 Tesla 조회는 없습니다.
@@ -138,7 +138,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Optional Radar sharing and comparison
 
-1. Verify both the VM and personal Pages update to 0.6.19. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+1. Verify both the VM and personal Pages update to 0.6.20. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
 2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
 3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
 4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.
@@ -151,7 +151,8 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 - **추가 확인** — 도어 잠금 해제 `door_unlock`, 트렁크 열기 `trunk_open`, 프렁크 열기 `frunk_open`, 창문 환기 `window_vent`. 환기는 창문을 조금 여는 동작입니다. 공조와 구분하고 의도가 모호하면 물어봅니다. `pending`과 `requires_confirmation: true`이면 차량명·VIN 끝자리·동작·5분 만료 시각을 보여주고 별도 승인을 기다립니다. 승인한 요청에만 `command execute REQUEST_ID --confirm CONFIRMATION --user-confirmed`를 사용합니다.
 - **바로 실행** — 도어 잠금, 공조 시작·종료, 온도 설정, 충전 시작·종료, 충전 한도 설정, 목적지 전송. `command request`는 미리보기 전용입니다. MCP 실행 도구를 명시적으로 활성화한 경우 `run_command`를 사용합니다. 중복 실행이나 실패 후 자동 재시도는 금지합니다.
-- 기본 Google 장소 ID 방식에서 두 곳 이상이면 `route plan`으로 경로 전체를 만들고, 여러 메시지에 걸쳐 말하면 `route add`로 모읍니다. `route consent status`가 허용이면 다시 묻지 않습니다. 미허용이면 이번과 이후 경로의 검색어와 선택한 지점 좌표를 Radar와 Google에 공유해도 되는지 묻고, 지속 허용을 명시한 경우에만 `route consent allow --user-confirmed`로 저장합니다. 철회는 `route consent revoke`, 일회성 허용은 검색 시 `--share-query`를 사용합니다. 통계 참여 및 차량 전송과는 별개입니다. `route radar-all`로 모든 Google 장소 ID를 확인하고 마지막 지점을 목적지로 `route run`을 한 번만 실행합니다. 뮤즈가 지점마다 명령을 따로 실행하지 않습니다. 모호하거나 실패하면 중단하고 자동 재시도나 유료 검색 전환을 하지 않습니다. 단일 목적지는 `route radar`를 씁니다. GPS를 명시적으로 요청하면 Radar를 생략하고 출발지를 제외한 모든 지점의 검증된 좌표로 `route run --gps`를 한 번 실행합니다. 기존 경로 교체(0) 후 지점마다 뒤에 추가(2)하며 일부만 적용될 수 있다고 먼저 알립니다. 명령 수락만으로 안내 시작이나 기존 경로 수정을 확인할 수 없습니다.
+- 단일 목적지와 경유지 모두 GPS가 기본입니다. Radar 검색이나 동의 확인 없이 뮤즈 지도에서 좌표를 검증합니다. 출발지를 제외하고 마지막 지점을 목적지로 삼아 `route run`을 한 번만 실행합니다. 기존 경로 교체(0) 후 지점마다 뒤에 추가(2)하며 일부만 적용될 수 있다고 먼저 알립니다. 모호하거나 실패하면 멈추고 재시도하거나 방식을 바꾸지 않습니다.
+- 사용자가 Google 장소 ID 방식을 선택한 경우에만 Radar를 사용합니다. 저장된 검색 동의는 경로 방식 선택과 별개입니다. `route consent status`가 허용이면 다시 묻지 않습니다. 미허용이면 이번과 이후 경로의 검색어와 선택한 지점 좌표를 Radar와 Google에 공유해도 되는지 묻고, 지속 허용을 명시한 경우에만 `route consent allow --user-confirmed`로 저장합니다. 철회는 `route consent revoke`, 일회성 허용은 검색 시 `--share-query`를 사용합니다. 통계 참여 및 차량 전송과는 별개입니다. 단일 검색은 `route radar`, 여러 곳은 `route radar-all`로 ID를 확인하고 초안은 `route run --google`로 한 번에 보냅니다. 명령 수락만으로 안내 시작이나 경유지 반영을 확인할 수 없습니다.
 
 ### Immediate control policy
 
@@ -159,4 +160,5 @@ Use `command run --vehicle ID --command NAME --key KEY` only for the owner's cur
 
 - **Separate confirmation** applies to door unlock (`door_unlock`), rear trunk open (`trunk_open`), front trunk open (`frunk_open`) and window vent (`window_vent`). Vent opens the windows slightly. Clarify ambiguous HVAC requests. For pending requests with `requires_confirmation: true`, show the vehicle, VIN suffix, exact action and five-minute expiry. Wait for separate approval before `command execute REQUEST_ID --confirm CONFIRMATION --user-confirmed`.
 - **Direct** commands are lock, climate start/stop, temperature, charging start/stop, charge limit and navigation. Use `command request` for previews only. When MCP execution is explicitly enabled use `run_command`. Never resend or retry uncertain results.
-- For the default Google place ID method, collect the entire trip in order with `route plan` or across messages with `route add`. Check `route consent status`. If allowed, search without asking again. Otherwise ask before sharing search terms and optional stop pins with Radar and Google for this and future trips. Only on explicit ongoing permission save `route consent allow --user-confirmed`. Use `route consent revoke` on withdrawal. Use `route radar-all` or `route radar` for one stop. Use `--share-query` only for explicit one-time permission. Statistics and vehicle commands remain separate. Resolve every Google place ID before sending one complete `route run`. Never split the trip into individual sends. Stop on ambiguity or failure. For explicit GPS instead, skip Radar and use verified coordinates for every stop. Omit the origin. Invoke `route run --gps` once. Warn that it replaces the route (order 0), then appends (order 2 per subsequent pin) and can partially apply. No automatic paid search, retry or fallback. Acceptance does not verify guidance.
+- Default to GPS for one or more stops. Skip Radar and its consent prompts. Verify Muse map coordinates, omit the origin and use the last stop as the destination. Invoke `route run` once. Explain that GPS replaces the route (order 0), then appends (order 2 per subsequent pin) and can partially apply. Stop on ambiguity or failure. Never retry or switch methods automatically.
+- Only when the owner selects Google place IDs, use Radar. Saved search permission does not select Google. Check `route consent status`. If allowed, search without asking again. Otherwise ask before sharing search terms and optional stop pins with Radar and Google for this and future trips. Only on explicit ongoing permission save `route consent allow --user-confirmed`. Use `route consent revoke` on withdrawal. Use `route radar-all` or `route radar` for one stop. Use `--share-query` only for explicit one-time permission. Statistics and vehicle commands remain separate. Resolve all IDs before sending one complete `route run --google`. Acceptance does not verify guidance.

@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {randomBytes} from 'node:crypto';
@@ -80,15 +82,15 @@ test('ordered route drafts require all place IDs, freeze approval and encrypt li
   const route=add('대전역','placeD','2');
   assert.deepEqual(route.via.map(p=>p.label),['서울역','대전역']);
   assert.equal(route.destination.label,'부산역');
-  assert.throws(()=>draft(agent,'request',{vehicle,key:'nav'}),{code:'resolve_all_google_place_ids'});
+  assert.throws(()=>draft(agent,'request',{vehicle,key:'nav',google:true}),{code:'resolve_all_google_place_ids'});
   draft(agent,'resolve',{vehicle,index:'1','place-id':'placeA'});
-  const r=draft(agent,'request',{vehicle,key:'nav'});
+  const r=draft(agent,'request',{vehicle,key:'nav',google:true});
   assert.equal(controlArgs('navigate',undefined,r.stops).body.waypoints,'refId:placeA,refId:placeD,refId:placeB');
   const schema=catalog({}).find(t=>t.name==='request_command').inputSchema;
   validate(schema,{vehicle_id:vehicle,command:'navigate',idempotency_key:'a',stops:r.stops});
   assert.throws(()=>validate(schema,{vehicle_id:vehicle,command:'navigate',idempotency_key:'a',stops:[{label:'x',extra:true}]}));
   draft(agent,'remove',{vehicle,index:'1'});
-  assert.throws(()=>draft(agent,'request',{vehicle,key:'nav'}),{code:'idempotency_conflict'});
+  assert.throws(()=>draft(agent,'request',{vehicle,key:'nav',google:true}),{code:'idempotency_conflict'});
   assert.equal(agent.getRequest(r).stops[0].label,'서울역');
   assert.ok(store.db.prepare('SELECT details FROM command_details').get().details.startsWith('sealed:'));
   advance(1800001);
@@ -146,13 +148,14 @@ test('single destination needs resolution and binds the chosen place ID to appro
   const {agent}=fixture(t);
   const raw=draft(agent,'add',{vehicle,destination:'중앙역'});
   assert.equal(raw.needs_resolution,true);
-  assert.throws(()=>draft(agent,'request',{vehicle,key:'single'}),{code:'resolve_all_google_place_ids'});
+  assert.throws(()=>draft(agent,'request',{vehicle,key:'single'}),{code:'resolve_all_gps_coordinates'});
   const input={vehicle_id:vehicle,command:'navigate',idempotency_key:'single',stops:[{label:'중앙역'}]};
   assert.throws(()=>agent.request(input),{code:'resolve_all_google_place_ids'});
   assert.throws(()=>validate(catalog({}).find(t=>t.name==='request_command').inputSchema,input));
   const resolved=draft(agent,'resolve',{vehicle,index:'1',destination:'중앙역 · 안산시','place-id':'placeA'});
   assert.equal(resolved.needs_resolution,false);
-  const req=draft(agent,'request',{vehicle,key:'single'});
+  assert.throws(()=>draft(agent,'request',{vehicle,key:'single'}),{code:'google_place_ids_require_google_option'});
+  const req=draft(agent,'request',{vehicle,key:'single',google:true});
   assert.deepEqual(req.stops,[{label:'중앙역 · 안산시',place_id:'placeA'}]);
   assert.throws(()=>agent.request({...input,stops:[{...req.stops[0],place_id:'placeB'}]}),{code:'idempotency_conflict'});
 });
@@ -168,14 +171,16 @@ test('place search distinguishes missing, unique and ambiguous matches without s
   assert.deepEqual(many.candidates.map(p=>p.label),['중앙역 · 안산시','중앙역 · 부산시']);
 });
 
-test('GPS requires explicit multi-stop mode and blocks stale single commands',async t=>{
+test('GPS is the default for one or more stops and blocks stale single commands',async t=>{
   const {agent,calls}=fixture(t);
   draft(agent,'add',{vehicle,destination:'A',lat:37.55,lon:126.97});
   const r=draft(agent,'request',{vehicle,key:'gps'});
   assert.deepEqual(controlArgs('navigate',undefined,r.stops).body,{lat:37.55,lon:126.97,order:0});
   const route=draft(agent,'add',{vehicle,destination:'B',lat:0,lon:-70});
   assert.equal(route.needs_resolution,false);
-  assert.throws(()=>draft(agent,'request',{vehicle,key:'gps2'}),{code:'explicit_gps_required'});
+  assert.deepEqual(draft(agent,'request',{vehicle,key:'gps2'}).gps_orders,[0,2]);
+  assert.throws(()=>draft(agent,'request',{vehicle,key:'wrong',google:true}),{code:'resolve_all_google_place_ids'});
+  assert.throws(()=>draft(agent,'request',{vehicle,key:'both',gps:true,google:true}),{code:'conflicting_navigation_methods'});
   assert.deepEqual(draft(agent,'request',{vehicle,key:'gps2',gps:true}).gps_orders,[0,2]);
   const schema=catalog({}).find(t=>t.name==='request_command').inputSchema;
   const input={vehicle_id:vehicle,command:'navigate',idempotency_key:'gps2',stops:route.stops};
@@ -227,7 +232,9 @@ test('plan and private Radar lookups preserve order and prevent split sends',asy
     assert.throws(()=>agent.request({vehicle_id:vehicle,command:'navigate',idempotency_key:'split',stops}),{code:'send_complete_draft_only'});
   }
   assert.equal(calls.length,0);
-  for(let i=0;i<2;i++)await draft(agent,'run',{vehicle,key:'all'});
+  assert.throws(()=>draft(agent,'run',{vehicle,key:'all'}),{code:'google_place_ids_require_google_option'});
+  assert.equal(calls.length,0);
+  for(let i=0;i<2;i++)await draft(agent,'run',{vehicle,key:'all',google:true});
   assert.equal(calls.length,1);
   assert.deepEqual(calls[0].at(-1),r.stops);
 });
@@ -376,7 +383,7 @@ test('a failed second GPS POST stops the route, preserves progress and cannot be
   }});
   agent.fleet.command=(v,c,x,m,d,stops)=>fleet.command(v,c,x,'fleet_api',Infinity,stops);
   for(const n of [1,2,3])draft(agent,'add',{vehicle,destination:'stop'+n,lat:n,lon:-n});
-  const run=key=>draft(agent,'run',{vehicle,gps:true,key});
+  const run=key=>draft(agent,'run',{vehicle,key});
   const first=run('ordered');
   await assert.rejects(run('overlap'),{code:'navigation_in_progress'});
   const r=await first;
@@ -386,4 +393,26 @@ test('a failed second GPS POST stops the route, preserves progress and cannot be
   assert.equal(r.result.retry_allowed,false);
   assert.equal((await run('ordered')).status,'unknown');
   assert.equal(sent,2);
+});
+
+test('demo CLI defaults to GPS, preserves --gps and requires --google for ID drafts',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'nva-route-cli-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const cli=fileURLToPath(new URL('../bin/nva.js',import.meta.url));
+  const route=(action,...options)=>{
+    const result=spawnSync(process.execPath,[cli,'--demo','--data-dir',dir,'route',action,'--vehicle','demo-model3',...options],{encoding:'utf8'});
+    return JSON.parse(result.status===0?result.stdout:result.stderr);
+  };
+  for(const n of [1,2,3])route('add','--destination','Stop'+n,'--lat='+n,'--lon=-'+n);
+  const gps=route('run','--key','gps');
+  assert.equal(gps.status,'completed');
+  assert.deepEqual(gps.gps_orders,[0,2,2]);
+  assert.equal(route('run','--key','gps','--gps').request_id,gps.request_id);
+  assert.equal(route('run','--key','both','--gps','--google').error,'conflicting_navigation_methods');
+  route('clear');
+  for(const n of [1,2])route('add','--destination','Stop'+n,'--place-id','place'+n);
+  assert.equal(route('run','--key','ids').error,'google_place_ids_require_google_option');
+  const google=route('run','--key','ids','--google');
+  assert.equal(google.status,'completed');
+  assert.deepEqual(google.stops.map(s=>s.place_id),['place1','place2']);
 });

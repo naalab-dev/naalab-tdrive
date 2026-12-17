@@ -8,7 +8,7 @@ import {Store} from '../lib/store.js';
 import {Agent} from '../lib/agent.js';
 import {Fleet,DemoFleet} from '../lib/fleet.js';
 import {controlArgs} from '../lib/commands.js';
-import {draft,places} from '../lib/navigation.js';
+import {draft,places,radarPlaces} from '../lib/navigation.js';
 import {catalog,validate} from '../lib/tools.js';
 
 const vehicle='car',vin='5YJ3E1EA7KF000001',car={id:vehicle,name:'Mock',vin};
@@ -197,4 +197,66 @@ test('GPS orders commands and stops on first unconfirmed response without text f
   await assert.rejects(fleet.command(car,'navigate',undefined,'fleet_api',Infinity,stops),{code:'command_result_unknown'});
   assert.deepEqual(sent,[{lat:1,lon:-1,order:1},{lat:2,lon:-2,order:2}]);
   assert.equal((await fleet.command(car,'navigate',undefined,'fleet_api',Infinity,stops.slice(0,1))).accepted_stops,1);
+});
+
+test('direct user commands run once and all four opening commands wait for fresh confirmation',async t=>{
+  const {agent,calls,advance}=fixture(t);
+  for (const command of ['door_unlock','trunk_open','frunk_open','window_vent']){
+    const before=calls.length;
+    const input={vehicle_id:vehicle,command,idempotency_key:command};
+    const r=await agent.run(input);
+    assert.equal(r.requires_confirmation,true);
+    assert.equal(r.status,'pending');
+    await assert.rejects(agent.execute({request_id:r.request_id,confirmation:r.confirmation}),{code:'confirmation_required'});
+    assert.equal(calls.length,before);
+    await execute(agent,r);
+    await agent.run(input);
+    assert.equal(calls.length,before+1);
+  }
+  const pending=await agent.run({vehicle_id:vehicle,command:'window_vent',idempotency_key:'expire'});
+  advance(300001);
+  await assert.rejects(execute(agent,pending),{code:'request_expired'});
+  for (const command of ['door_lock','auto_conditioning_start','auto_conditioning_stop','charge_start','charge_stop','set_temps','set_charge_limit','navigate']){
+    const input={vehicle_id:vehicle,command,idempotency_key:command,value:command==='set_temps'?22:command==='set_charge_limit'?80:undefined,
+      stops:command==='navigate'?[{label:'A',place_id:'placeA'}]:undefined};
+    const before=calls.length;
+    const r=await agent.run(input);
+    assert.equal(r.requires_confirmation,false);
+    assert.equal(r.status,'completed');
+    await agent.run(input);
+    assert.equal(calls.length,before+1);
+  }
+  assert.deepEqual(controlArgs('window_vent'),{argv:['windows-vent'],endpoint:'window_control',body:{command:'vent'}});
+  assert.throws(()=>controlArgs('window_vent',1));
+  assert.ok(!catalog({}).some(x=>x.name==='run_command'));
+  assert.ok(catalog({NVA_EXPOSE_EXECUTE_TOOL:'1'}).some(x=>x.name==='run_command'));
+});
+
+test('Radar looks up individual stops with consent and preserves order without sharing the draft',async t=>{
+  const {agent,calls}=fixture(t);
+  const opts={vehicle,destination:'Station',lat:37,lon:127,key:'private'};
+  let n=0;
+  const request=async(url,init)=>{
+    assert.equal(url,'https://naalab-radar.pages.dev/api/places');
+    assert.equal(init.redirect,'error');
+    assert.equal(init.headers['X-NVA-Place-Consent'],'1');
+    assert.deepEqual(JSON.parse(init.body),n?{query:'Cafe'}:{query:'Station',lat:37,lon:127});
+    return Response.json({match_status:'review_candidate',place_id:'place'+(++n)});
+  };
+  await assert.rejects(radarPlaces(opts,request),/consent_required/);
+  assert.equal(n,0);
+  for(const point of [opts,{vehicle,destination:'Cafe'}]){
+    const result=await radarPlaces({...point,'share-query':true},request);
+    const route=draft(agent,'add',{vehicle,destination:point.destination,'place-id':result.place_id});
+    assert.equal(controlArgs('navigate',undefined,route.stops).body.waypoints,n===1?'refId:place1':'refId:place1,refId:place2');
+  }
+  assert.equal(calls.length,0);
+});
+test('Radar failures never select a place or switch providers',async()=>{
+  const opt={destination:'Station','share-query':true};
+  for(const match_status of ['ambiguous','no_match']){
+    assert.deepEqual(await radarPlaces(opt,async()=>Response.json({match_status,place_id:'wrong'})),{match_status});
+  }
+  for(const status of [429,503])await assert.rejects(radarPlaces(opt,async()=>new Response(null,{status})),/radar_/);
+  await assert.rejects(radarPlaces(opt,async()=>Response.json({match_status:'review_candidate',place_id:'x,y'})),/invalid_place_id/);
 });

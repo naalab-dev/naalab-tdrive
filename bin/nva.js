@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {draft,places} from '../lib/navigation.js';
+import {draft,places,radarPlaces} from '../lib/navigation.js';
 import { liveVaultKey, vaultStatus } from '../lib/vault.js';
 import { changeBudget, notifyBudget } from '../lib/budget.js';
 import { budgetStatus } from '../lib/usage.js';
@@ -16,7 +16,7 @@ import { Agent } from '../lib/agent.js';
 import { createDispatcher, runStdio } from '../lib/mcp.js';
 import { catalog } from '../lib/tools.js';
 import { check, failure, AgentError, limitValue } from '../lib/common.js';
-const help = `naalab-tdrive 0.6.12 — Node.js 24, no npm dependencies, one user per VM
+const help = `naalab-tdrive 0.6.13 — Node.js 24, no npm dependencies, one user per VM
 
 node bin/nva.js [--demo] [--data-dir PATH] COMMAND
 
@@ -50,10 +50,14 @@ auth status                    Token presence/expiration only
 auth logout                    Delete local tokens and cancel pending requests
 route add --vehicle ID --destination TEXT [--place-id ID | --lat LAT --lon LON] [--index N]
 route show|clear|remove|resolve --vehicle ID [--index N] [--place-id ID | --lat LAT --lon LON]
+route radar --destination TEXT [--lat LAT --lon LON] --share-query  Look up one Google ID via Radar
 route search --destination TEXT  Optional host-configured Google Places
+route run --vehicle ID --key KEY        Send the resolved route now
 route request --vehicle ID --key KEY    Freeze draft for owner confirmation
 command capability --vehicle ID  Check Tesla signing requirement and pairing
 command history --vehicle ID   Local command requests and results
+command run --vehicle ID --command NAME [--value NUMBER] --key KEY
+                               Unlock, trunk, frunk and window vent wait for approval
 command request --vehicle ID --command NAME [--value NUMBER] --key IDEMPOTENCY_KEY
 command get ID                 Read exact request, confirmation and result
 command cancel ID              Cancel a pending request
@@ -63,7 +67,7 @@ mcp                            Local stdio MCP server, not an HTTP server
 keygen                         Generate vault key for a user-controlled secret store
 
 Allowed commands: navigate --destination TEXT (--lat LAT --lon LON | --place-id ID), door_lock, auto_conditioning_start, auto_conditioning_stop,
-charge_start, charge_stop, door_unlock, trunk_open, frunk_open,
+charge_start, charge_stop, door_unlock, trunk_open, frunk_open, window_vent,
 set_temps --value 22.5, set_charge_limit --value 80. Immediate commands only. No driving.
 Demo is isolated from live credentials and makes no external requests.
 `;
@@ -75,21 +79,23 @@ async function readSecretInput() {
 async function main() {
   check(Number(process.versions.node.split('.')[0]) === 24, 'node_version_required', 'Use Node.js 24.x (built-in SQLite required).');
   const { values: opts, positionals: args } = parseArgs({ allowPositionals: true, options: {
-    kwh:{type:'string'},lat:{type:'string'},lon:{type:'string'},destination:{type:'string'},index:{type:'string'},'place-id':{type:'string'},'vm-signing':{type:'boolean'}, from:{type:'string'}, to:{type:'string'}, vehicles: {type:'string'}, 'read-minutes': {type:'string'}, 'sync-minutes': {type:'string'},
+    'share-query':{type:'boolean'},kwh:{type:'string'},lat:{type:'string'},lon:{type:'string'},destination:{type:'string'},index:{type:'string'},'place-id':{type:'string'},'vm-signing':{type:'boolean'}, from:{type:'string'}, to:{type:'string'}, vehicles: {type:'string'}, 'read-minutes': {type:'string'}, 'sync-minutes': {type:'string'},
     demo: { type: 'boolean', default: false }, 'data-dir': { type: 'string' }, refresh: { type: 'boolean', default: false }, vehicle: { type: 'string' }, limit: { type: 'string' }, command: { type: 'string' }, value:{type:'string'}, key: { type: 'string' }, confirm: { type: 'string' }, 'user-confirmed': { type: 'boolean', default: false }, out: { type: 'string' }, days: { type: 'string' }, help: { type: 'boolean', short: 'h' }
   } });
   const action = args[0];
+  const radar=action==='route' && args[1]==='radar';
+  check(!opts['share-query'] || radar,'unexpected_share_query');
   check(opts.kwh===undefined || (action==='capacity' && args[1]==='init' && /^\d+(?:\.\d{1,2})?$/.test(opts.kwh)),'invalid_usable_kwh');
   check(!opts['vm-signing'] || (action==='vault' && args[1]==='init'),'invalid_vault_option');
-  check(opts.value===undefined || (action==='command' && args[1]==='request' && /^[0-9]+(?:\.[0-9]+)?$/.test(opts.value)), 'invalid_command_value');
+  check(opts.value===undefined || (action==='command' && ['request','run'].includes(args[1]) && /^[0-9]+(?:\.[0-9]+)?$/.test(opts.value)), 'invalid_command_value');
   if(opts.lat!==undefined || opts.lon!==undefined){
     check([opts.lat,opts.lon].every(v=>typeof v==='string' && /^-?\d+(?:\.\d+)?$/.test(v)) && opts['place-id']===undefined,'invalid_coordinates');
     opts.lat=Number(opts.lat);
     opts.lon=Number(opts.lon);
   }
-  check((opts['place-id']===undefined && opts.lat===undefined) || (action==='route' && ['add','resolve'].includes(args[1])) ||
-    (action==='command' && args[1]==='request' && opts.command==='navigate' && opts.destination!==undefined),'unexpected_place_id');
-  check(opts.destination===undefined || action==='route' || (action==='command' && args[1]==='request' && opts.command==='navigate'),'unexpected_destination');
+  check((opts['place-id']===undefined && opts.lat===undefined) || (radar && opts['place-id']===undefined) || (action==='route' && ['add','resolve'].includes(args[1])) ||
+    (action==='command' && ['request','run'].includes(args[1]) && opts.command==='navigate' && opts.destination!==undefined),'unexpected_place_id');
+  check(opts.destination===undefined || action==='route' || (action==='command' && ['request','run'].includes(args[1]) && opts.command==='navigate'),'unexpected_destination');
   if (!action || action === 'help' || opts.help) { process.stdout.write(help); return; }
   const print = data => process.stdout.write(JSON.stringify(data, null, 2) + '\n');
   if (action === 'keygen') { check(!process.env.NVA_MUSE_DATA_ROOT && process.stdout.isTTY,'use_host_vault'); process.stdout.write(randomBytes(32).toString('base64') + '\n'); return; }
@@ -185,7 +191,9 @@ async function main() {
         print({ deleted: result.changes }); break;
       }
       case 'route':
-        if(args[1]==='search') { check(!opts.demo,'live_only'); print(await places(opts.destination,process.env.NVA_GOOGLE_PLACES_KEY)); }
+        if(radar) { check(!opts.demo,'live_only'); print(await radarPlaces(opts)); }
+        else if(args[1]==='search') { check(!opts.demo,'live_only'); print(await places(opts.destination,process.env.NVA_GOOGLE_PLACES_KEY)); }
+        else if(args[1]==='run') await withBudget(()=>draft(agent,'run',opts));
         else print(draft(agent,args[1],opts));
         break;
       case 'schedule':
@@ -236,7 +244,11 @@ async function main() {
       case 'command':
         if (args[1]==='capability') await withBudget(()=>agent.capability(opts.vehicle));
         else if (args[1]==='history') print(agent.history(opts.vehicle,input.limit));
-        else if (args[1] === 'request') print(agent.request({ vehicle_id: opts.vehicle, command: opts.command, stops:opts.destination===undefined?undefined:[{label:opts.destination,place_id:opts['place-id'],lat:opts.lat,lon:opts.lon}], value:opts.value===undefined?undefined:Number(opts.value), idempotency_key: opts.key }));
+        else if (['request','run'].includes(args[1])) {
+          const spec={ vehicle_id: opts.vehicle, command: opts.command, stops:opts.destination===undefined?undefined:[{label:opts.destination,place_id:opts['place-id'],lat:opts.lat,lon:opts.lon}], value:opts.value===undefined?undefined:Number(opts.value), idempotency_key: opts.key };
+          if(args[1]==='run') await withBudget(()=>agent.run(spec));
+          else print(agent.request(spec));
+        }
         else if (args[1] === 'get') print(agent.getRequest({ request_id: args[2] }));
         else if (args[1] === 'cancel') print(agent.cancel({ request_id: args[2] }));
         else if (args[1] === 'execute') await withBudget(()=>agent.execute({ request_id: args[2], confirmation: opts.confirm, user_confirmed: opts['user-confirmed'] }));

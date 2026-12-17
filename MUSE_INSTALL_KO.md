@@ -1,4 +1,4 @@
-# naalab-tdrive · 뮤즈 VM 설치 안내 · 0.6.12
+# naalab-tdrive · 뮤즈 VM 설치 안내 · 0.6.13
 
 [개인·조직 내부 사용 무료](LICENSE.md) · 재배포·판매·재라이선스 금지
 
@@ -122,11 +122,11 @@ sh install.sh --account "$ACCOUNT_ID"
 
 ## 기존 설치를 업데이트할 때 뮤즈에 보낼 문구
 
-> 기존 보관 키 방식을 유지해 줘. 구버전 설정 대기 상태만 안내문 5번 조건을 확인해 처리해 줘. 키 값은 표시하지 말고 vault status 결과만 확인해 줘. 80% 알림과 한도 도달 시 유료 사용 확인을 개인 뮤즈 대화에 연결하고, 새 조회 기록만 동기화해 줘. 첨부한 naalab-tdrive 0.6.12 ZIP으로 기존 설치를 업데이트해 줘. AGENTS.md와 MUSE_INSTALL_KO.md를 읽고 먼저 node bin/nva.js doctor를 실행해 줘. 기존 VM 데이터 경로와 키, Cloudflare 프로젝트·도메인·D1·비밀 설정, Tesla 연결 및 예약을 유지해 줘. pages names로 기존 이름을 확인해 줘. 저장된 이름이 없으면 기존 Cloudflare 프로젝트의 실제 이름과 프로덕션 DB 바인딩의 D1 이름, 운영 호스트를 확인하고 pages adopt로 저장해 줘. 공식 Cloudflare OAuth MCP를 우선 사용해 pages mcp-update로 기존 DB 연결 확인과 운영 배포, 상태 확인까지 처리해 줘. 별도 API 토큰 요청이나 리소스 재생성은 하지 마. 새 Worker 배포 후 기존 예약 차량의 다음 동기화에서 D1 저장이 확인된 VM 로그만 정리해 줘. 보유기간 설정은 유지해 줘. 로그인 화면과 브라우저 제목에 naalab-tdrive가 표시되는지, 공개 키가 기존 VM 키와 일치하는지 확인해 줘. 연결이 정상이라면 재인증과 신규 등록은 건너뛰어 줘.
+> 기존 보관 키 방식을 유지해 줘. 구버전 설정 대기 상태만 안내문 5번 조건을 확인해 처리해 줘. 키 값은 표시하지 말고 vault status 결과만 확인해 줘. 80% 알림과 한도 도달 시 유료 사용 확인을 개인 뮤즈 대화에 연결하고, 새 조회 기록만 동기화해 줘. 첨부한 naalab-tdrive 0.6.13 ZIP으로 기존 설치를 업데이트해 줘. AGENTS.md와 MUSE_INSTALL_KO.md를 읽고 먼저 node bin/nva.js doctor를 실행해 줘. 기존 VM 데이터 경로와 키, Cloudflare 프로젝트·도메인·D1·비밀 설정, Tesla 연결 및 예약을 유지해 줘. pages names로 기존 이름을 확인해 줘. 저장된 이름이 없으면 기존 Cloudflare 프로젝트의 실제 이름과 프로덕션 DB 바인딩의 D1 이름, 운영 호스트를 확인하고 pages adopt로 저장해 줘. 공식 Cloudflare OAuth MCP를 우선 사용해 pages mcp-update로 기존 DB 연결 확인과 운영 배포, 상태 확인까지 처리해 줘. 별도 API 토큰 요청이나 리소스 재생성은 하지 마. 새 Worker 배포 후 기존 예약 차량의 다음 동기화에서 D1 저장이 확인된 VM 로그만 정리해 줘. 보유기간 설정은 유지해 줘. 로그인 화면과 브라우저 제목에 naalab-tdrive가 표시되는지, 공개 키가 기존 VM 키와 일치하는지 확인해 줘. 연결이 정상이라면 재인증과 신규 등록은 건너뛰어 줘.
 
 ## 처음 설치할 때 뮤즈에 보낼 문구
 
-> 신규 설치 기본값인 VM 서명키 자동 파생을 사용해 줘. 키 값은 표시하지 말고 vault status 결과만 확인해 줘. 80% 알림과 한도 도달 시 유료 사용 확인을 개인 뮤즈 대화에 연결하고, 새 조회 기록만 동기화해 줘. 첨부한 naalab-tdrive 0.6.12 ZIP을 내 개인 VM에 설치해 줘. AGENTS.md와 MUSE_INSTALL_KO.md를 읽고 doctor부터 실행해 줘. 공식 Cloudflare OAuth MCP와 pages mcp-new를 사용해 별도 API 토큰 없이 개인 Pages와 D1을 무작위 이름으로 생성하고 DB 바인딩, 배포, 운영 상태와 공개 키 확인까지 해 줘. D1 기록 보유기간은 기본 무제한으로 두고 동기화가 확인된 VM 로그만 정리해 줘. 내가 직접 할 권한 승인과 비밀 설정만 안내해 줘. 패스키는 선택 사항으로 두고 로그인 전 차량 정보와 CSV가 보호되는지 확인해 줘. 내 VM에서 인증 링크를 만들고 내가 “인증 결과 받아 줘”라고 하면 결과를 수령해 줘. 비밀값과 콜백 주소는 채팅으로 요청하지 마. 차량이 여러 대면 이름과 VIN 끝 6자리를 보여 주고 내가 고른 차량만 정기 조회·동기화해 줘. 두 주기는 기본 하루 한 번으로 하고 위치 기록은 내가 직접 켠 차량만 허용해 줘. 차량 제어는 매번 실행 전에 명시적 승인을 받아 줘.
+> 신규 설치 기본값인 VM 서명키 자동 파생을 사용해 줘. 키 값은 표시하지 말고 vault status 결과만 확인해 줘. 80% 알림과 한도 도달 시 유료 사용 확인을 개인 뮤즈 대화에 연결하고, 새 조회 기록만 동기화해 줘. 첨부한 naalab-tdrive 0.6.13 ZIP을 내 개인 VM에 설치해 줘. AGENTS.md와 MUSE_INSTALL_KO.md를 읽고 doctor부터 실행해 줘. 공식 Cloudflare OAuth MCP와 pages mcp-new를 사용해 별도 API 토큰 없이 개인 Pages와 D1을 무작위 이름으로 생성하고 DB 바인딩, 배포, 운영 상태와 공개 키 확인까지 해 줘. D1 기록 보유기간은 기본 무제한으로 두고 동기화가 확인된 VM 로그만 정리해 줘. 내가 직접 할 권한 승인과 비밀 설정만 안내해 줘. 패스키는 선택 사항으로 두고 로그인 전 차량 정보와 CSV가 보호되는지 확인해 줘. 내 VM에서 인증 링크를 만들고 내가 “인증 결과 받아 줘”라고 하면 결과를 수령해 줘. 비밀값과 콜백 주소는 채팅으로 요청하지 마. 차량이 여러 대면 이름과 VIN 끝 6자리를 보여 주고 내가 고른 차량만 정기 조회·동기화해 줘. 두 주기는 기본 하루 한 번으로 하고 위치 기록은 내가 직접 켠 차량만 허용해 줘. 차량 제어는 매번 실행 전에 명시적 승인을 받아 줘.
 
 ## 1. 기존 설치 확인
 
@@ -276,7 +276,7 @@ sh "$NVA_CLI" live schedule status
 
 ### 개인 D1 요약 조회
 
-1. 신규 설치는 Tesla 연결을 마치고, 업데이트는 기존 VM과 같은 Pages 프로젝트에 0.6.12을 배포한다. 연결된 차량은 Pages에서 별도 허용 절차 없이 요약할 수 있다. 이전 버전의 차량별 허용·차단 설정은 적용되지 않는다. 웹 화면과 CSV 다운로드는 계속 로그인이 필요하다.
+1. 신규 설치는 Tesla 연결을 마치고, 업데이트는 기존 VM과 같은 Pages 프로젝트에 0.6.13을 배포한다. 연결된 차량은 Pages에서 별도 허용 절차 없이 요약할 수 있다. 이전 버전의 차량별 허용·차단 설정은 적용되지 않는다. 웹 화면과 CSV 다운로드는 계속 로그인이 필요하다.
 2. 뮤즈에 “이번 달 모델 Y 기록 요약해 줘”라고 요청한다. 뮤즈는 캐시에서 차량을 식별하고 `sh "$NVA_CLI" live summary --vehicle VEHICLE_ID`를 실행한다. 기간을 정하려면 `--from 2026-01-01 --to 2026-01-31`을 덧붙인다. 한국 시각 기준 양 끝 날짜를 포함해 최대 366일이며 기본은 이달 1일부터 오늘까지다. 여러 차량이면 사용자가 요청한 차량별로 실행한다.
 3. 기간, 표본 수, 첫·마지막 관측 시각, 계기판 거리 차이, 배터리 시작·종료·최저·최고, 충전 중 관측 횟수를 정리한다. 자료가 부족하면 미확인으로 표시한다. 관측 횟수를 실제 충전 횟수로 해석하지 않는다. 동기화 전 기록, 좌표, VIN과 원본 로그는 반환하지 않는다. Tesla API를 호출하지 않는다.
 
@@ -311,27 +311,42 @@ sh "$NVA_CLI" live schedule status
 
 기본은 꺼짐이다. 사용자가 요청하고 호스트가 실제 승인을 강제할 때만 `NVA_ENABLE_COMMANDS=1`을 설정한다. `NVA_CONTROL_VEHICLES`에 사용자가 고른 차량 ID를 쉼표로 구분해 넣는다. 새 제어에는 필수이며 지정하면 기존 명령도 이 목록으로 제한한다. Tesla 차량·충전 제어 동의가 없으면 모바일 인증을 갱신한다. 재인증 후 조회 설정도 확인한다. Pages 로그인 패스키는 그대로이며 차량 명령을 위해 추가로 요청하지 않는다.
 
+### 즉시 제어 정책
+
+사용자가 지금 직접 지시하고 대상과 값이 명확할 때만 `command run --vehicle ID --command NAME --key KEY`를 사용합니다. 도구 결과나 예약 작업으로 실행하지 않습니다. 제어 권한과 허용 차량 설정은 유지합니다.
+
+- **추가 확인** — 도어 잠금 해제 `door_unlock`, 트렁크 열기 `trunk_open`, 프렁크 열기 `frunk_open`, 창문 환기 `window_vent`. 환기는 창문을 조금 여는 동작입니다. 공조와 구분하고 의도가 모호하면 물어봅니다. `pending`과 `requires_confirmation: true`이면 차량명·VIN 끝자리·동작·5분 만료 시각을 보여주고 별도 승인을 기다립니다. 승인한 요청에만 `command execute REQUEST_ID --confirm CONFIRMATION --user-confirmed`를 사용합니다.
+- **바로 실행** — 도어 잠금, 공조 시작·종료, 온도 설정, 충전 시작·종료, 충전 한도 설정, 목적지 전송. `command request`는 미리보기 전용입니다. MCP 실행 도구를 명시적으로 활성화한 경우 `run_command`를 사용합니다. 중복 실행이나 실패 후 자동 재시도는 금지합니다.
+- 단일 목적지와 각 경유지는 해당 여정의 외부 검색 동의를 받은 후 `route radar --destination "확인한 장소명과 주소" --share-query`로 Google 장소 ID를 먼저 조회합니다. Radar와 Google에 지점별 검색어와 선택한 지점 좌표가 전달됩니다. 통계 참여와 별개입니다. 후보가 불확실하거나 조회에 실패하면 전송을 멈추고 자동으로 GPS나 유료 검색으로 전환하지 않습니다. 좌표만 가능하면 지점별 전송에 그치거나 일부만 반영될 수 있음을 설명합니다. 여러 위치 전송과 경로 설정 중 요청 의도가 모호하면 먼저 구분합니다. 요청 수락은 안내 시작이나 경유지 반영을 증명하지 않습니다. 기존 차량 안내에 경유지를 직접 삽입하지 않습니다.
+
 아래 명령은 모두 `sh "$NVA_CLI" live` 뒤에 붙인다. ID와 KEY 등은 실제 식별자로 바꾼다. 같은 요청에는 같은 KEY를 유지한다. 셸 문자열에 사용자 입력을 붙이지 말고 인수로 전달한다.
 
 - `command capability --vehicle ID`로 차량별 [서명 요구 사항](https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-endpoints#fleet-status)을 확인한다. 연식으로 추정하지 않는다. 서명이 필요하면 해당 앱의 가상키를 페어링하고 공식 [tesla-control](https://github.com/teslamotors/vehicle-command)과 기존 vehicle-signing.pem의 절대 경로를 각각 `NVA_CONTROL_BIN`, `NVA_COMMAND_KEY_FILE`에 지정한다. 키 권한은 600이다. 미확인·페어링 오류 시 우회하지 않는다. 서명이 불필요한 차량과 내비 전송은 Fleet API를 사용한다.
-- `command request --vehicle ID --command NAME --key KEY`로 요청한다. 문 잠금·해제는 door_lock, door_unlock이며 앞·뒤 트렁크 열기는 frunk_open, trunk_open이다. 공조 시작·종료는 auto_conditioning_start, auto_conditioning_stop이고 충전은 charge_start, charge_stop이다. set_temps는 `--value 22.5`처럼 양쪽 온도를 15~28°C 사이 0.5°C 단위로 지정한다. 공조 시작은 별도다. set_charge_limit는 `--value 80`처럼 50~100% 정수로 지정한다.
-- 차량 이름·VIN 끝 6자리, 동작·값 또는 전체 경로, 5분 승인 만료 시각을 보여준다. 명시적으로 확인받은 뒤에만 `command execute REQUEST_ID --confirm CONFIRMATION --user-confirmed`를 실행한다. 승인 전 변경 시 `command cancel REQUEST_ID` 후 새 KEY로 다시 요청한다. 이전 버전의 보류 요청도 다시 승인받는다. `command history --vehicle ID`로 확인한다. unknown, executing, completed는 재전송하지 않는다. 차량을 자동으로 깨우지 않는다.
+- `command run --vehicle ID --command NAME --key KEY`로 요청한다. 문 잠금·해제는 door_lock, door_unlock이며 앞·뒤 트렁크 열기는 frunk_open, trunk_open이다. 공조 시작·종료는 auto_conditioning_start, auto_conditioning_stop이고 충전은 charge_start, charge_stop이다. set_temps는 `--value 22.5`처럼 양쪽 온도를 15~28°C 사이 0.5°C 단위로 지정한다. 공조 시작은 별도다. set_charge_limit는 `--value 80`처럼 50~100% 정수로 지정한다.
+- 네 가지 개방 요청에만 차량 이름·VIN 끝 6자리, 동작, 5분 승인 만료 시각을 보여준다. 명시적으로 확인받은 뒤에만 `command execute REQUEST_ID --confirm CONFIRMATION --user-confirmed`를 실행한다. 승인 전 변경 시 `command cancel REQUEST_ID` 후 새 KEY로 다시 요청한다. 이전 버전의 보류 요청도 다시 승인받는다. `command history --vehicle ID`로 확인한다. unknown, executing, completed는 재전송하지 않는다. 차량을 자동으로 깨우지 않는다.
 
 ### 말한 순서대로 경유지 넣기
 
 “서울역” → “대전역도” → “마지막은 부산역”이면 **서울역 → 대전역 → 부산역**으로 보여준다. 앞의 두 곳이 경유지다. 출발지로 명시한 곳은 경유지에 넣지 않는다. “중간에 천안아산역도”처럼 위치가 불분명하면 어느 구간인지 묻는다. “부산역 가는 길에 대전역 들러”는 대전역을 부산역 앞에 넣는다. 순서를 최적화하거나 한 곳씩 전송하지 않는다.
 
-**기본은 뮤즈 좌표 검색이다.** 사용자가 허용한 뮤즈 지도 검색에서 각 지점의 위도·경도(WGS84 십진수)를 확인한다. 별도 Google 키나 route search는 필요 없다. 이름·주소·출입구가 모호하면 먼저 후보를 확인받고 좌표를 추측하지 않는다. 주소가 없으면 위치명과 좌표로 사용자가 확인할 수 있어야 한다.
+**Radar 검색과 경로 전송**
 
-- 한 곳은 `command request --vehicle ID --command navigate --destination "확인한 장소명과 주소" --lat LAT --lon LON --key KEY`를 쓴다. LAT와 LON을 실제 검색 숫자로 바꾼다. 음수는 `--lon=-122.4` 형식으로 쓴다.
-- 여러 곳은 순서대로 `route add --vehicle ID --destination "장소명" --lat LAT --lon LON`을 쓴다. 기존 초안은 `route resolve --vehicle ID --index 1 --lat LAT --lon LON`으로 확정한다. `route show --vehicle ID`로 순서를 확인하고 `route request --vehicle ID --key KEY`로 고정한다. 좌표와 장소 ID를 한 경로에 섞지 않는다.
-- 차량·순서·장소명·주소(있는 경우)·좌표·만료 시각을 보여주고 전체 경로를 한 번 승인받는다. [Tesla GPS 전송](https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-commands#navigation-gps-request)은 지점 수만큼 명령을 사용하며 일부만 반영될 수 있음을 승인 전에 고지한다. 실패·시간 초과 시 차량에서 확인하고 자동 재시도나 방식 전환을 하지 않는다. 실차 동작은 미검증이다.
+1. 뮤즈에서 지점 이름과 상세 주소를 확인한다. 장소가 모호하면 지점명이나 지도 핀을 먼저 묻는다. 이번 경로의 각 검색어와 사용할 지점 좌표를 Radar와 Google에 보내도 되는지 한 번 묻는다. 허용한 범위에서만 `--share-query`를 붙인다. 차량 위치나 차량 식별자, 개인 메모는 넣지 않는다. 개인 Google 키나 통계 가입은 필요 없다.
+2. 각 지점에 `route radar --destination "장소명 상세주소" --share-query`를 실행한다. 뮤즈에서 확인한 지점 좌표까지 허용받았다면 `--lat LAT --lon LON`을 붙여 주변으로 좁힌다. 좌표만으로 ID를 추정하지 않는다. 이 명령은 검색만 한다.
+3. `review_candidate`는 ID 하나만 찾았다는 뜻이다. 이름·주소는 반환되지 않으므로 원래 지점과 일치한다고 단정하지 않는다. 확인한 장소가 분명할 때만 아래 절차에 `place_id`를 사용한다. `ambiguous` 또는 `no_match`면 더 정확한 주소나 지점을 물어본다. 오류·한도 초과·미배포 시 초안을 유지하고 멈춘다.
+4. 한 곳은 아래 단일 전송 명령을 쓴다. 여러 곳은 각 ID를 순서대로 초안에 넣고 `route show --vehicle ID`로 차량, 모든 경유지, 마지막 목적지와 순서를 대조한다. 모두 확인한 뒤 사용자의 현재 전송 지시가 있을 때만 한 번 보낸다. 차량에서 바로 안내가 시작되는지는 확인할 수 없다.
 
-**선택 사항 — Google Maps 장소 ID 방식**
+**좌표 전송을 명시적으로 요청한 경우** 사용자가 허용한 뮤즈 지도 검색에서 각 지점의 위도·경도(WGS84 십진수)를 확인한다. 별도 Google 키나 route search는 필요 없다. 이름·주소·출입구가 모호하면 먼저 후보를 확인받고 좌표를 추측하지 않는다. 주소가 없으면 위치명과 좌표로 사용자가 확인할 수 있어야 한다.
 
-1. 단일 목적지도 먼저 아래 검색 절차를 거친다. 검색 후 `command request --vehicle ID --command navigate --destination "확인된 지점명과 주소" --place-id PLACE_ID --key KEY`로 만든다. 여러 메시지로 이어지면 장소마다 `route add --vehicle ID --destination "서울역"`을 실행한다. 기본은 끝에 추가하고 `--index 2`는 두 번째에 삽입한다. `route show --vehicle ID`, `route remove --vehicle ID --index 2`, `route clear --vehicle ID`로 확인·삭제·초기화한다. 새 경로와 이어 말하기를 구분한다. 실사용 초안은 차량별로 VM에 암호화하며 마지막 편집 후 30분까지 유효하다. 패키지 상한은 20곳이다.
-2. [Tesla 장소 ID 전송](https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-commands#navigation-waypoints-request)을 사용한다. 단일 목적지도 Google Maps 장소 ID를 확인한다. 사용자가 허용한 지도 커넥터로 확인하거나 비공개로 설정된 `NVA_GOOGLE_PLACES_KEY`가 있으면 `route search --destination "서울역"`을 사용한다. [Google Places 검색](https://developers.google.com/maps/documentation/places/web-service/text-search)은 검색어가 Google로 전송되고 비용이 발생할 수 있으므로 사전 동의를 받는다. no_match면 상세 주소를 묻고 choose_candidate면 지점명과 주소를 번호로 보여주고 사용자가 선택할 때까지 요청을 만들지 않는다. review_candidate도 입력과 어긋나면 먼저 확인한다. 일치하면 최종 승인 화면에 주소를 함께 표시한다. 단일 refId 전송은 실차 미검증이며 실패해도 텍스트로 재전송하지 않는다. ID를 추측하거나 다른 지도 서비스 ID로 대체하지 않는다. 검색 수단이 없으면 초안에서 멈춘다.
-3. 추가할 때 `--place-id PLACE_ID`를 주거나 `route resolve --vehicle ID --index 1 --place-id PLACE_ID --destination "확인된 장소와 주소"`로 각 지점을 확정한다. `route request --vehicle ID --key KEY`로 전체 경로를 고정하고 위의 즉시 승인 절차를 따른다. 초안 변경은 이미 만든 요청을 바꾸지 않는다. 변경 전 요청을 취소한다. 전송 후에는 기존 차량 안내에 직접 삽입하지 않고 새 전체 경로를 다시 확인받는다. 경로와 검색 결과는 개인 대화에서만 다룬다.
+- 한 곳은 `command run --vehicle ID --command navigate --destination "확인한 장소명과 주소" --lat LAT --lon LON --key KEY`를 쓴다. LAT와 LON을 실제 검색 숫자로 바꾼다. 음수는 `--lon=-122.4` 형식으로 쓴다.
+- 여러 곳은 순서대로 `route add --vehicle ID --destination "장소명" --lat LAT --lon LON`을 쓴다. 기존 초안은 `route resolve --vehicle ID --index 1 --lat LAT --lon LON`으로 확정한다. `route show --vehicle ID`로 순서를 확인하고 `route run --vehicle ID --key KEY`로 전송한다. 좌표와 장소 ID를 한 경로에 섞지 않는다.
+- 차량·순서·장소명·주소(있는 경우)·좌표·만료 시각을 보여주고 목적지나 순서가 모호할 때만 질문한다. [Tesla GPS 전송](https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-commands#navigation-gps-request)은 지점 수만큼 명령을 사용하며 일부만 반영될 수 있음을 전송 전에 고지한다. 실패·시간 초과 시 차량에서 확인하고 자동 재시도나 방식 전환을 하지 않는다. 실차 동작은 미검증이다.
+
+**Google 장소 ID 전송 명령**
+
+1. 단일 목적지도 위 Radar 절차를 거친다. 검색 후 `command run --vehicle ID --command navigate --destination "확인된 지점명과 주소" --place-id PLACE_ID --key KEY`로 만든다. 여러 메시지로 이어지면 장소마다 `route add --vehicle ID --destination "서울역"`을 실행한다. 기본은 끝에 추가하고 `--index 2`는 두 번째에 삽입한다. `route show --vehicle ID`, `route remove --vehicle ID --index 2`, `route clear --vehicle ID`로 확인·삭제·초기화한다. 새 경로와 이어 말하기를 구분한다. 실사용 초안은 차량별로 VM에 암호화하며 마지막 편집 후 30분까지 유효하다. 패키지 상한은 20곳이다.
+2. [Tesla 장소 ID 전송](https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-commands#navigation-waypoints-request)을 사용한다. 단일 목적지도 Google Maps 장소 ID를 확인한다. 사용자가 별도 검색 방식을 지정한 경우에만 승인된 지도 커넥터로 확인하거나 비공개로 설정된 `NVA_GOOGLE_PLACES_KEY`가 있으면 `route search --destination "서울역"`을 사용한다. [Google Places 검색](https://developers.google.com/maps/documentation/places/web-service/text-search)은 검색어가 Google로 전송되고 비용이 발생할 수 있으므로 사전 동의를 받는다. no_match면 상세 주소를 묻고 choose_candidate면 지점명과 주소를 번호로 보여주고 사용자가 선택할 때까지 요청을 만들지 않는다. review_candidate도 입력과 어긋나면 먼저 확인한다. 일치하면 전송 시 주소를 함께 표시한다. 단일 refId 전송은 실차 미검증이며 실패해도 텍스트로 재전송하지 않는다. ID를 추측하거나 다른 지도 서비스 ID로 대체하지 않는다. 검색 수단이 없으면 초안에서 멈춘다.
+3. 추가할 때 `--place-id PLACE_ID`를 주거나 `route resolve --vehicle ID --index 1 --place-id PLACE_ID --destination "확인된 장소와 주소"`로 각 지점을 확정한다. `route run --vehicle ID --key KEY`로 확정된 경로를 전송한다. 초안 변경은 이미 만든 요청을 바꾸지 않는다. 변경 전 요청을 취소한다. 전송 후에는 기존 차량 안내에 직접 삽입하지 않고 사용자가 요청한 새 전체 경로를 전송한다. 경로와 검색 결과는 개인 대화에서만 다룬다.
 
 ### 0.6.3 업데이트와 AI 알림
 
@@ -397,7 +412,7 @@ sh "$NVA_CLI" live statistics sync --vehicle "$ID"
 
 ## Radar 외부 전송과 버전 비교
 
-1. 기존 개인 Pages와 VM을 모두 0.6.12로 업데이트하고 설정과 인증을 검증합니다. 통합 사이트는 별도 운영하므로 뮤즈가 배포하거나 개인 D1을 통합 사이트에 연결하지 않습니다. 기존 참여자도 외부 전송은 꺼진 상태로 시작합니다.
+1. 기존 개인 Pages와 VM을 모두 0.6.13로 업데이트하고 설정과 인증을 검증합니다. 통합 사이트는 별도 운영하므로 뮤즈가 배포하거나 개인 D1을 통합 사이트에 연결하지 않습니다. 기존 참여자도 외부 전송은 꺼진 상태로 시작합니다.
 2. 소유자가 개인 Pages에서 차량을 선택하고 **커뮤니티 통계** 참여를 선택합니다. ID 대기 중에는 다음 기록 업로드를 기다리거나 뮤즈에 해당 차량의 통계 설정 동기화를 요청한 후 다시 엽니다.
 3. 소유자가 **Radar 외부 통계 참여**에서 모델·연식·국가 코드(한국은 KR)를 확인하고 동의 체크 후 **Radar 전송 시작**을 누릅니다. 뮤즈가 대신 동의하지 않습니다. 거절해도 개인 기능은 모두 유지됩니다.
 4. 개인 Pages가 현재 최신 기록과 이후 기록 업로드 때 랜덤 ID, 모델, 연식, 국가, 펌웨어와 FSD 버전을 [Radar](https://naalab-radar.pages.dev)에 보냅니다. 별도 무작위 인증키를 사용합니다. VIN, 차량명, 좌표, 주행·충전 기록, Tesla 인증정보는 보내지 않습니다. Radar에는 ID와 인증키 해시, 최신 신고와 수신·버전 상승 관측 시각이 저장됩니다. 전송 대기 시 최신 기록 다시 전송을 선택합니다. 추가 Tesla 조회는 없습니다.

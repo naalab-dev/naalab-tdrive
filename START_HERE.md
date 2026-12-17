@@ -1,18 +1,20 @@
 # naalab-tdrive · AI 가상컴퓨터에 설치하기
 
-**뮤즈 설치에는 개인 Cloudflare Pages와 D1이 필수입니다.** 단독 설치를 제안하지 않습니다. 연결이 없으면 OAuth 연결을 안내하고 멈춥니다. 데모와 ZIP 준비는 설치 완료가 아닙니다. 개인 사이트 없이는 이 패키지의 휴대폰 인증, 기록 동기화, 대시보드·CSV, D1 요약, 사양 편집과 Radar 통계 참여를 사용할 수 없습니다.
+**[AI 설치 및 업데이트 · AI setup and updates](AI_INSTALL.md)** — `node bin/nva.js doctor` → `sh install.sh --detect`. AI가 로컬 stdio 등록을 지원하면 점검과 설치에 `--stdio`를 추가합니다. 신규 설치 기본값은 CLI입니다. For local MCP hosts, pass `--stdio` on detection and installation. After activation register and verify the returned MCP entry in the host. Keep the existing mode on updates.
+
+**모든 AI 설치에는 개인 Cloudflare Pages와 D1이 필수입니다.** 단독 설치를 제안하지 않습니다. 연결이 없으면 OAuth 연결을 안내하고 멈춥니다. 데모와 ZIP 준비는 설치 완료가 아닙니다. 개인 사이트 없이는 이 패키지의 휴대폰 인증, 기록 동기화, 대시보드·CSV, D1 요약, 사양 편집과 Radar 통계 참여를 사용할 수 없습니다.
 
 **Cloudflare 배포 호출 한도** — 신규 설치는 첫 사이트 생성과 Secret 저장 후 배포에 각각 한 번, 일반 업데이트는 한 번과 필요시 상태 확인 한 번까지 사용합니다. 한 작업에서 세 번째 호출을 자동 요청하지 않습니다. 이 한도는 패키지의 MCP `execute` 호출 기준입니다. 호스트 승인 화면 수, 최초 OAuth 연결, 직접 입력하는 Secret과 Tesla 인증은 별개입니다. 기존 계정과 연결을 재사용하고 별도 계정 조회를 반복하지 않습니다.
 
-**Muse installation requires personal Cloudflare Pages and D1.** Do not offer a standalone install. If disconnected, guide the owner through OAuth and pause. Demo checks and ZIP preparation are preliminary. Phone pairing, history sync, dashboard and CSV, D1 summaries, spec editing and Radar participation require the personal site.
+**All AI installations require personal Cloudflare Pages and D1.** Do not offer a standalone install. If disconnected, guide the owner through OAuth and pause. Demo checks and ZIP preparation are preliminary. Phone pairing, history sync, dashboard and CSV, D1 summaries, spec editing and Radar participation require the personal site.
 
 **Cloudflare deployment limit** — Allocate one MCP `execute` to provisioning and one to publication after initial Secret setup. Regular updates use one call plus at most one read-only status call. Never request a third call automatically. The package limits tool calls. Host prompts, initial OAuth, manual Secret entry and Tesla authorization are separate. Reuse the connected account without repeated discovery.
 
 **[Git 주소로 시작하는 대화형 설치](MUSE_INSTALL_KO.md#git-주소로-시작하는-대화형-설치)** · **[Guided setup from a repository URL](MUSE_INSTALL_EN.md#guided-setup-from-a-repository-url)**
 
-뮤즈에 `https://github.com/naalab-dev/naalab-tdrive.git`만 전달해도 위 안내에 따라 설치 또는 업데이트 점검을 시작합니다. 뮤즈는 사용자의 언어로 한 단계씩 안내하고, 직접 승인할 때는 기다린 후 결과를 검증합니다. 기존 정상 인증은 유지합니다.
+뮤즈 등 도구 실행이 가능한 AI에 `https://github.com/naalab-dev/naalab-tdrive.git`를 전달하면 [범용 AI 설치 가이드](AI_INSTALL.md)에 따라 설치 또는 업데이트를 점검합니다. 기존 인증과 데이터를 유지합니다.
 
-Muse agents receiving only this repository URL should begin the guided setup above. Read AGENTS.md and agent.md, run `node bin/nva.js doctor` first, and follow the owner’s language guide. Pause at each required owner action and verify before continuing. Preserve working authorizations.
+AI agents receiving this Git URL should begin with [host detection](AI_INSTALL.md). Read AGENTS.md and agent.md, run `node bin/nva.js doctor` first, and follow the owner’s language guide. Pause at each required owner action and verify before continuing. Preserve working authorizations.
 
 Git 주소로 설치하거나 기존 버전을 업데이트하려면 [agent.md](agent.md)를 먼저 읽으세요. 저장소 루트의 `sh install.sh`가 신규 설치와 업데이트를 구분합니다. [English README](README.md) · [한국어 README](README_KO.md)
 

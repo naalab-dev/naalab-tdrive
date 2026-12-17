@@ -8,6 +8,7 @@ import { mkdirSync, existsSync, lstatSync, readFileSync, writeFileSync, mkdtempS
 import { randomUUID } from 'node:crypto';
 import { check, AgentError, failure } from '../lib/common.js';
 import { installVault } from '../lib/vault.js';
+import { integration, selectTransport, probeStdio, storageAvailable } from './host.mjs';
 import { versionAt, compareVersions, releaseFiles } from './release.mjs';
 
 process.umask(0o077);
@@ -33,7 +34,9 @@ function run(cwd,cmd,args,extra={},reason='command_failed') {
     throw new AgentError(reason);
   }
 }
-const git=(cwd,...args)=>run(cwd,'git',['-c','core.hooksPath=/dev/null',...args],{},'git_fetch_failed');
+const proxyKeys=['HTTP_PROXY','HTTPS_PROXY','NO_PROXY','http_proxy','https_proxy','no_proxy'];
+const gitProxy=Object.fromEntries(proxyKeys.filter(key=>env[key]).map(key=>[key,env[key]]));
+const git=(cwd,...args)=>run(cwd,'git',['-c','core.hooksPath=/dev/null',...args],gitProxy,'git_fetch_failed');
 function privateDir(dir) {
   check(isAbsolute(dir) && resolve(dir)===dir && dir!=='/' && !/[\r\n]/.test(dir),'absolute_private_directory_required');
   mkdirSync(dir,{recursive:true,mode:0o700});
@@ -140,16 +143,22 @@ function pages(path,config,args,reason) {
   }
   return JSON.parse(run(path,'sh',['scripts/muse-cli.sh','pages',...args],extra,reason));
 }
-function install(temp) {
+function install(temp,detect=false) {
   const [action,...argv]=process.argv.slice(2);
   const {values:opt,positionals}=parseArgs({args:argv,allowPositionals:true,options:{
+    detect:{type:'boolean'},stdio:{type:'boolean'},transport:{type:'string'},
     restore:{type:'boolean'},check:{type:'boolean'},rollback:{type:'boolean'},account:{type:'string'},deploy:{type:'boolean'},
     receipt:{type:'string'},finish:{type:'boolean'},cancel:{type:'boolean'},local:{type:'boolean'}
   }});
   check(['install','update'].includes(action) && positionals.length<=1 &&
     [opt.restore,opt.check,opt.rollback,opt.finish,opt.cancel].filter(Boolean).length<=1 &&
     !(opt.local && (opt.account||opt.deploy||opt.finish||opt.restore)),'invalid_options');
+  check(!!opt.detect===detect && (!detect || (!positionals.length && Object.keys(opt).every(k=>['detect','stdio','transport'].includes(k)))),'invalid_options');
+  if (detect && existsSync(root))check(storageAvailable(root),'unsafe_directory');
   const old=active(), saved=read(settings), staged=read(pending);
+  const selected=selectTransport(opt,env,saved);
+  const transport=staged?.transport??selected;
+  check(['cli','mcp'].includes(transport),'invalid_transport');
   if (old && saved) check(existsSync(saved.data),'restore_original_data_directory');
   check(!old || saved,'missing_install_settings');
   if (opt.cancel) {
@@ -159,19 +168,51 @@ function install(temp) {
   }
   const data=env.NVA_MUSE_DATA_ROOT || saved?.data || join(root,'data');
   check(!saved || saved.data===data,'data_directory_mismatch');
+  const cli=join(current,'scripts/muse-cli.sh');
+  const proxy=proxyKeys.some(k=>!k.toLowerCase().startsWith('no_') && env[k]);
+  const compatible=!proxy || process.allowedNodeEnvironmentFlags.has('--use-env-proxy');
+  if(detect){
+    let gitReady=false;
+    try {gitReady=git(source,'--version').startsWith('git version ');} catch {}
+    const storage=storageAvailable(root) && storageAvailable(data);
+    const mcp=probeStdio(source,temp,minimal);
+    let cliReady=false;
+    try {
+      const dir=mkdtempSync(join(temp,'probe-cli-'));
+      cliReady=!!JSON.parse(run(source,process.execPath,['bin/nva.js','--demo','--data-dir',dir,'vehicles'])).vehicles?.length;
+    } catch {}
+    const blockers=[];
+    if(!cliReady)blockers.push('cli_probe_failed');
+    if(!gitReady)blockers.push('git_required');
+    if(!storage)blockers.push('private_writable_storage_required');
+    if(!compatible)blockers.push('proxy_requires_node_24_5_or_newer');
+    if(transport==='mcp' && !mcp)blockers.push('stdio_probe_failed');
+    if(env.NVA_MUSE_DATA_ROOT && !existsSync(data))blockers.push('verify_original_data_path');
+    return {state:blockers.length?'blocked':'detected',blockers,transport,
+      operation:staged?'resume':old?'update':saved?'continue':existsSync(join(data,'cloudflare.json'))?'migrate':'install',
+      installed:old?.version??null,pending:staged?.info?.version??null,
+      node:process.versions.node,platform:process.platform,git:gitReady,proxy,private_storage:storage,
+      cli_probe:cliReady,local_stdio_probe:mcp,host_registration_verified:false,cloudflare_oauth_required:true,
+      host_checks:['persistent_private_storage','cloudflare_oauth_mcp','scheduler_if_requested','map_if_requested'],
+      ...(old?{cli}:{})};
+  }
+  check(compatible,'proxy_requires_node_24_5_or_newer');
   const repo=repository(positionals[0] || origin() || saved?.repo);
   check(!saved?.repo || saved.repo===repo,'repository_mismatch');
   const account=opt.account || saved?.account || env.CLOUDFLARE_ACCOUNT_ID;
   check(!account || /^[a-f0-9]{32}$/i.test(account),'invalid_account_id');
   check(!saved?.account || saved.account===account,'account_mismatch');
   if (!opt.check && !opt.rollback && !opt.finish && (!account || opt.local)) {
-    return {state:'cloudflare_required',installed:old?.version??null,activated:false,
+    return {state:'cloudflare_required',transport,installed:old?.version??null,activated:false,
       next:'Connect Cloudflare Pages and D1 via OAuth MCP. Use sh install.sh --account ACCOUNT_ID. Never request an API token.'};
   }
-  const cli=join(current,'scripts/muse-cli.sh');
-  const config={repo,data,account:account||null,provision:saved?.provision??true,setupPending:saved?.setupPending??false};
+  const connection=()=>integration(transport,cli,env.NVA_HOST_MCP_CONFIG);
+  function verifyTransport(path){
+    if(transport==='mcp')check(probeStdio(path,temp,minimal),'stdio_probe_failed');
+  }
+  const config={repo,data,account:account||null,transport:saved?.transport??'cli',provision:saved?.provision??true,setupPending:saved?.setupPending??false};
   let vault;
-  const describe=(state,info)=>({state,vault,version:info.version,previous:old?.version||null,cli,data,
+  const describe=(state,info)=>({state,transport,vault,version:info.version,previous:old?.version||null,cli,data,
     deployment:config.provision?'mcp-new':'mcp-update'});
   const finish=(info,domain,planId,receipt)=>{
     check(/^[a-f0-9]{32}$/.test(planId||'') && typeof receipt==='string' &&
@@ -179,15 +220,17 @@ function install(temp) {
       'verified_mcp_status_receipt_required');
     const path=release(info.id);
     health(path,temp);
+    verifyTransport(path);
     vault=installVault(data);
     const verified=pages(path,config,[config.provision?'check-release':'check-update',domain],'production_check_failed');
     check(verified.published_key_matches && verified.version===info.version,'production_version_mismatch');
     activate(info,old,temp);
+    config.transport=transport;
     config.setupPending=config.provision;
     config.provision=false;
     save(settings,config);
     if (existsSync(pending)) unlinkSync(pending);
-    return {...describe('deployed',info),domain,verified:true,settings_verified:true,login_verified:verified.login_verified};
+    return {...describe('deployed',info),...connection(),domain,verified:true,settings_verified:true,login_verified:verified.login_verified};
   };
   if (opt.finish) {
     check(staged && staged.previous===(old?.id||null),'no_matching_pending_release');
@@ -213,13 +256,16 @@ function install(temp) {
     const latest=versionAt(candidate.path);
     const cmp=old?compareVersions(latest,old.version):1;
     const status={installed:old?.version||null,available:latest,update_available:cmp>0,tag:candidate.tag,commit:candidate.commit};
-    if (opt.check) return {...status,pending:staged?.info.version||null};
+    if (opt.check) return {...status,transport,pending:staged?.info.version||null};
     check(action!=='update' || old || (env.NVA_MUSE_DATA_ROOT && existsSync(join(data,'cloudflare.json'))),'installation_not_found');
     check(cmp>=0,'downgrade_requires_rollback');
     if (cmp===0 && old.commit && candidate.commit && old.commit!==candidate.commit) throw new AgentError('version_reused_with_different_commit');
-    if (cmp===0 && saved && !saved.repo && repo) save(settings,{...saved,repo});
-    if (cmp===0 && !opt.deploy && !(account && (config.provision || !saved.account) && !opt.local))
-      return {...status,state:'current',cli,data,vault:installVault(data)};
+    if (cmp===0 && !opt.deploy && !(account && (config.provision || !saved.account) && !opt.local)){
+      verifyTransport(current);
+      const currentVault=installVault(data);
+      if(saved.transport!==transport || (!saved.repo && repo))save(settings,{...saved,repo,transport});
+      return {...status,state:'current',...connection(),data,vault:currentVault};
+    }
     info=cmp===0?old:stage(candidate,old,temp);
   }
   check(!data.startsWith(source+'/') && !data.startsWith(join(root,'releases')+'/') && data!==root && !root.startsWith(data+'/'),'data_must_be_separate');
@@ -227,6 +273,7 @@ function install(temp) {
   if (env.NVA_MUSE_DATA_ROOT && !existsSync(data) && action==='update') throw new AgentError('restore_original_data_directory');
   privateDir(data);
   const path=release(info.id);
+  verifyTransport(path);
   const existing=readdirSync(data).some(x=>x!=='demo' && x!=='vault-state.json');
   if (!saved && existing) config.provision=false;
   if (!existing && action==='update') throw new AgentError('restore_original_data_directory');
@@ -243,16 +290,16 @@ function install(temp) {
     const mode=config.provision?'mcp-new':'mcp-update';
     const auto=!!env.NVA_CF_MCP_EXECUTE;
     const args=[mode,account,...(config.setupPending?['--one-call']:[]),...(auto?['--run']:[])];
-    save(pending,{info,previous:old?.id||null,domain:build.cloudflare.domain});
+    save(pending,{info,transport,previous:old?.id||null,domain:build.cloudflare.domain});
     const result=pages(path,config,args,'deployment_unconfirmed_check_pages_before_retry');
     if (auto && result.ready===true) {
-      save(pending,{info,previous:old?.id||null,domain:build.cloudflare.domain,planId:result.planId});
+      save(pending,{info,transport,previous:old?.id||null,domain:build.cloudflare.domain,planId:result.planId});
       return finish(info,build.cloudflare.domain,result.planId,result.receipt);
     }
     const plan={...describe('awaiting_pages',info),active_version:old?.version||null,plan:result,
       candidate_cli:join(path,'scripts/muse-cli.sh'),next:result.submitted?'Pause. Resume status only for the saved deployment ID.':
         'Execute the deploy JSON once. After verified status run sh install.sh --finish --receipt RECEIPT'};
-    save(pending,{info,previous:old?.id||null,domain:build.cloudflare.domain,plan});
+    save(pending,{info,transport,previous:old?.id||null,domain:build.cloudflare.domain,plan});
     return plan;
   }
   check(opt.rollback && old && !opt.deploy,'cloudflare_required');
@@ -261,6 +308,11 @@ function install(temp) {
     cloudflare:build.cloudflare,pages:'not_deployed',next:'Run sh install.sh --deploy --account ACCOUNT_ID'};
 }
 function main() {
+  if(process.argv.slice(3).includes('--detect')){
+    check(isAbsolute(root) && resolve(root)===root && root!=='/','absolute_private_directory_required');
+    const temp=mkdtempSync(join(realpathSync(tmpdir()),'naalab-detect-'));
+    try{return install(temp,true);}finally{rmSync(temp,{recursive:true,force:true});}
+  }
   privateDir(root);
   const lock=join(root,'.install-lock');
   try {mkdirSync(lock);} catch {throw new AgentError('another_install_in_progress');}

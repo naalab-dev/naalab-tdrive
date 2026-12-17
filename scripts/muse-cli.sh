@@ -1,5 +1,5 @@
 #!/bin/sh
-# Call from any working directory inside the user's Muse VM.
+# Call from any working directory on the owner's private AI host. The legacy filename is the stable CLI path.
 set -eu
 umask 077
 package_dir=$(CDPATH= cd -P -- "$(dirname -- "$0")/.." && pwd)

@@ -143,8 +143,12 @@ function install(temp) {
   const account=opt.account || saved?.account || env.CLOUDFLARE_ACCOUNT_ID;
   check(!account || /^[a-f0-9]{32}$/i.test(account),'invalid_account_id');
   check(!saved?.account || saved.account===account,'account_mismatch');
+  if (!opt.check && !opt.rollback && !opt.finish && (!account || opt.local)) {
+    return {state:'cloudflare_required',installed:old?.version??null,activated:false,
+      next:'Connect Cloudflare Pages and D1 via OAuth MCP. Use sh install.sh --account ACCOUNT_ID. Never request an API token.'};
+  }
   const cli=join(current,'scripts/muse-cli.sh');
-  const config={repo,data,account:account||null,provision:saved?.provision??true};
+  const config={repo,data,account:account||null,provision:saved?.provision??true,setupPending:saved?.setupPending??false};
   let vault;
   const describe=(state,info)=>({state,vault,version:info.version,previous:old?.version||null,cli,data,
     deployment:config.provision?'mcp-new':'mcp-update'});
@@ -158,6 +162,7 @@ function install(temp) {
     const verified=pages(path,config,[config.provision?'check-release':'check-update',domain],'production_check_failed');
     check(verified.published_key_matches && verified.version===info.version,'production_version_mismatch');
     activate(info,old,temp);
+    config.setupPending=config.provision;
     config.provision=false;
     save(settings,config);
     if (existsSync(pending)) unlinkSync(pending);
@@ -165,6 +170,7 @@ function install(temp) {
   };
   if (opt.finish) {
     check(staged && staged.previous===(old?.id||null),'no_matching_pending_release');
+    if(staged.plan?.plan?.submitted)check(opt.receipt===staged.plan.plan.planId+'.'+staged.plan.plan.id,'verified_mcp_status_receipt_required');
     return finish(staged.info,staged.domain,staged.plan?.plan?.planId??staged.planId,opt.receipt);
   }
   if (staged && !opt.check) {
@@ -215,7 +221,7 @@ function install(temp) {
   if (account && !opt.local) {
     const mode=config.provision?'mcp-new':'mcp-update';
     const auto=!!env.NVA_CF_MCP_EXECUTE;
-    const args=[mode,account,...(auto?['--run']:[])];
+    const args=[mode,account,...(config.setupPending?['--one-call']:[]),...(auto?['--run']:[])];
     save(pending,{info,previous:old?.id||null,domain:build.cloudflare.domain});
     const result=pages(path,config,args,'deployment_unconfirmed_check_pages_before_retry');
     if (auto && result.ready===true) {
@@ -223,13 +229,14 @@ function install(temp) {
       return finish(info,build.cloudflare.domain,result.planId,result.receipt);
     }
     const plan={...describe('awaiting_pages',info),active_version:old?.version||null,plan:result,
-      candidate_cli:join(path,'scripts/muse-cli.sh'),next:'After verified mcp-status run sh install.sh --finish --receipt RECEIPT'};
+      candidate_cli:join(path,'scripts/muse-cli.sh'),next:result.submitted?'Pause. Resume status only for the saved deployment ID.':
+        'Execute the deploy JSON once. After verified status run sh install.sh --finish --receipt RECEIPT'};
     save(pending,{info,previous:old?.id||null,domain:build.cloudflare.domain,plan});
     return plan;
   }
-  check(!opt.deploy,'account_required');
+  check(opt.rollback && old && !opt.deploy,'cloudflare_required');
   activate(info,old,temp);
-  return {...describe(opt.rollback?'rolled_back':old?'updated':'installed',info),
+  return {...describe('rolled_back',info),
     cloudflare:build.cloudflare,pages:'not_deployed',next:'Run sh install.sh --deploy --account ACCOUNT_ID'};
 }
 function main() {

@@ -1,4 +1,8 @@
-# naalab-tdrive 0.6.13 · Muse VM installation
+# naalab-tdrive 0.6.15 · Muse VM installation
+
+**Muse installation requires personal Cloudflare Pages and D1.** Do not offer a standalone install. If disconnected, guide the owner through OAuth and pause. Demo checks and ZIP preparation are preliminary. Phone pairing, history sync, dashboard and CSV, D1 summaries, spec editing and Radar participation require the personal site.
+
+**Cloudflare deployment limit** — Allocate one MCP `execute` to provisioning and one to publication after initial Secret setup. Regular updates use one call plus at most one read-only status call. Never request a third call automatically. The package limits tool calls. Host prompts, initial OAuth, manual Secret entry and Tesla authorization are separate. Reuse the connected account without repeated discovery.
 
 [Free for personal and internal use](LICENSE.md) · No redistribution, sale or sublicensing.
 
@@ -25,7 +29,7 @@ For updates use the latest root `install.sh` or the ZIP's `pages mcp-update`. Do
 
 1. Before upload verify the production domain, region, D1 and three secret names and types. NVA_CLIENT_ID, NVA_CLIENT_SECRET and SETUP_PASSWORD must be Secrets. Use `NVA_REGION=na` for Korea per [Tesla regions](https://developer.tesla.com/docs/fleet-api/getting-started/regions-countries). Only the initial deployment can precede secret setup.
 2. Recheck the branch, compatibility date and flags, plain variables, secret names and types, D1 and other bindings before submission. Stop on changes. Only the mode, plan ID and SHA-256 configuration digest go in the deployment message. Secret values are excluded.
-3. Send the JSON from mcp-status to MCP execute. Wait for ready=true, settings_verified=true and receipt. This checks the active deployment ID, settings digest and, on updates, deployment environment metadata. Poll the same ID while pending. For manual managed activation set RECEIPT to the returned receipt exactly. It correlates this plan and deployment. Never construct or reuse a receipt. The automatic adapter handles this internally.
+3. Inline status checks the active deployment ID, settings digest and deployed environment metadata on updates. Require ready=true, settings_verified=true and the returned receipt. Never construct or reuse a receipt.
 4. Verify the release, published key and anonymous login form on updates. A 503 can also indicate a D1 or region error. On missing, altered or unverifiable settings stop VM activation. Pages may already be live and is not rolled back automatically. Report the deployment ID and failed step. Review the dashboard. Never PATCH the whole project, write redacted values back, resubmit blindly or switch to mcp-new. Have the owner restore only confirmed missing values in Production before reverification.
 5. Masked secret values cannot be compared or validated. A working login page does not establish Tesla authorization. On a public key lookup 403, avoid repeat registration. Check the registered Tesla app, Allowed Origin, Pages hostname and credential pair. If unresolved, give Tesla the timestamp and txid without tokens or callback URLs.
 
@@ -71,10 +75,10 @@ sh install.sh --account "$ACCOUNT_ID"
 
 The root install.sh detects existing installations. It selects the highest stable vX.Y.Z tag and uses the default branch when no stable tag exists. Bump the package version for each release. Keep the same version immutable. The older scripts/install.sh instructions below are for standalone ZIP use.
 
-- For `awaiting_pages`, keep the current release active. Send the two plan.steps JSON objects to Cloudflare MCP execute in sequence. Require verified=true before submitting the second. Use candidate_cli as NVA_CLI for the mcp-status step below. Once ready=true and settings_verified=true, set RECEIPT to the returned receipt and run `sh install.sh --finish --receipt "$RECEIPT"` to verify the production public key and version and activate the VM. Repeating the installation returns the pending plan. Check deployment status before resubmitting anything.
-- With an authenticated NVA_CF_MCP_EXECUTE host adapter the installer attempts both calls and verification automatically. `deployed` means verified and activated. `current` means no upgrade is required. Use `sh update.sh --deploy` after initial Production secrets are saved or when a redeploy is required. Do not repeat manual provisioning.
+- For `awaiting_pages`, keep the active VM and use `candidate_cli` as NVA_CLI. If `submitted=true` never resubmit. Only for an unsubmitted plan send the JSON object from `plan.steps[0].file` once. Follow the call limit above. Require `ready=true`, `settings_verified=true` and the matching receipt before `sh install.sh --finish --receipt "$RECEIPT"` verifies the key and release and activates the VM. Rerunning the installer returns the same pending plan.
+- With an authenticated NVA_CF_MCP_EXECUTE host adapter the installer runs the bounded deployment automatically. `deployed` means verified and activated. `current` means no upgrade is required. Use `sh update.sh --deploy` after initial Production secrets are saved or when a redeploy is required. Do not repeat manual provisioning.
 - Set NVA_CLI to the returned stable cli path ending in current/scripts/muse-cli.sh. It restores the saved data location. When migrating a ZIP, change only the existing scheduler command path once, preserving timing and secret injection. Continue with phone setup for new installations. Skip reauthorization for a working connection.
-- Use `sh install.sh --local` for VM-only installation. Without an account the installer reports `pages: not_deployed`. Connect later with `sh install.sh --deploy --account "$ACCOUNT_ID"`. The owner still handles OAuth, Tesla registration and private inputs.
+- On `cloudflare_required`, installation or upgrade is paused. Connect the account and rerun `sh install.sh --account "$ACCOUNT_ID"`. Keep any active version and pending deployment. Reserve `--local` for rollback only.
 
 | Operation | Command |
 |---|---|
@@ -91,11 +95,11 @@ Validation failures keep the running version intact. A failed post-switch check 
 
 **Existing installation**
 
-> Preserve any existing vault. For legacy pending setup only, follow step 5 of VM vault setup and verify vault status. Update naalab-tdrive from this ZIP. Read AGENTS.md and agent.md, then run node bin/nva.js doctor first. Preserve the original private data path, both signing keys, vault key, Tesla authorization, schedules, Cloudflare project, domain, D1 database, retention and secrets. Use the official Cloudflare OAuth MCP and pages mcp-update. Verify the binding, publish to the existing production branch and check the deployment and public key. Do not create resources, ask for an API token or repeat Tesla registration. Keep queued logs until the new Worker acknowledges them.
+> Use at most two Cloudflare deployment calls. Preserve any existing vault. For legacy pending setup only, follow step 5 of VM vault setup and verify vault status. Update naalab-tdrive from this ZIP. Read AGENTS.md and agent.md, then run node bin/nva.js doctor first. Preserve the original private data path, both signing keys, vault key, Tesla authorization, schedules, Cloudflare project, domain, D1 database, retention and secrets. Use the official Cloudflare OAuth MCP and pages mcp-update. Verify the binding, publish to the existing production branch and check the deployment and public key. Do not create resources, ask for an API token or repeat Tesla registration. Keep queued logs until the new Worker acknowledges them.
 
 **First installation**
 
-> Use default automatic VM signing key derivation and verify vault status without displaying keys. Install naalab-tdrive from this ZIP in my personal VM. Read AGENTS.md and agent.md and run node bin/nva.js doctor first. Use the official Cloudflare OAuth MCP and pages mcp-new to create my randomly named Pages project and D1, bind DB, deploy and verify the public key. Tell me when I need to approve OAuth or enter secrets on my phone. Never ask me for secrets or callback URLs in chat. Keep passkeys optional. Verify that records and CSV require login. Start mobile pairing and pick up the result when I ask. List vehicles by name and last six VIN characters. Only schedule vehicles I explicitly select. Default to daily reads and daily uploads, unlimited D1 retention and location off. Require explicit approval for every vehicle command at execution time.
+> Allocate one deployment call before and one after Secret setup. Use default automatic VM signing key derivation and verify vault status without displaying keys. Install naalab-tdrive from this ZIP in my personal VM. Read AGENTS.md and agent.md and run node bin/nva.js doctor first. Use the official Cloudflare OAuth MCP and pages mcp-new to create my randomly named Pages project and D1, bind DB, deploy and verify the public key. Tell me when I need to approve OAuth or enter secrets on my phone. Never ask me for secrets or callback URLs in chat. Keep passkeys optional. Verify that records and CSV require login. Start mobile pairing and pick up the result when I ask. List vehicles by name and last six VIN characters. Only schedule vehicles I explicitly select. Default to daily reads and daily uploads, unlimited D1 retention and location off. Require explicit approval for every vehicle command at execution time.
 
 ## 1. Prepare the private VM
 
@@ -115,7 +119,7 @@ Use a dedicated physical directory owned by this user with mode 700, outside the
 
 ## 2. Provision and deploy with Cloudflare OAuth MCP
 
-Connect Muse to the [official Cloudflare API MCP](https://github.com/cloudflare/mcp#static-asset-uploads) at `https://mcp.cloudflare.com/mcp`. Approve Pages edit and D1 edit for the selected account. Existing installations need Pages edit and D1 read. Use whoami and the account list to identify the correct 32-character ACCOUNT_ID. Ask the owner to choose if ambiguous. A documentation-only connector cannot deploy. No manually issued Cloudflare API token is required.
+Connect Muse to the [official Cloudflare API MCP](https://github.com/cloudflare/mcp#static-asset-uploads) at `https://mcp.cloudflare.com/mcp`. Approve Pages edit and D1 edit for the selected account. Existing installations need Pages edit and D1 read. Use the saved account or the connected account selector to identify the correct 32-character ACCOUNT_ID. Ask the owner to choose if ambiguous. A documentation-only connector cannot deploy. No manually issued Cloudflare API token is required.
 
 - **New** — Use an empty private data root. The CLI saves random names nd-<ID> and nd-db-<ID> in cloudflare.json. Reuse the same account and directory when resuming an interrupted installation.
 - **Update** — Run `sh "$NVA_CLI" pages names`. Only if the old installation lacks names, verify the actual project, production hostname and D1 name bound to DB, then run `sh "$NVA_CLI" pages adopt "$PROJECT" "$D1_NAME" "$DOMAIN"` once. Stop on uncertainty or mismatched resources. Never switch to mcp-new to repair an update.
@@ -127,17 +131,20 @@ sh "$NVA_CLI" pages mcp-new "$ACCOUNT_ID"
 sh "$NVA_CLI" pages mcp-update "$ACCOUNT_ID"
 ```
 
-1. The CLI prepares local inputs. Muse must parse the first file in `steps` and pass its complete JSON object to the connected Cloudflare MCP `execute` tool. Do not pass a VM path or ask the user to copy file contents. New installs create missing Direct Upload Pages and D1 resources and bind DB in Production. Updates only verify the existing configuration. Continue only on verified=true.
-2. Pass the second JSON object to execute. The MCP program checks the binding again, acquires temporary asset authorization internally and uploads static content, headers and the Worker bundle to the production branch. Keep all credentials out of logs.
-3. Use the returned deployment ID below. Pass the first command's JSON result to execute. Wait for ready=true, repeating only status checks while pending. Check the dashboard before resubmitting after an ambiguous response. Set DOMAIN to the returned cloudflare.domain hostname. Check published_key_matches=true.
+1. Send the entire JSON object from `steps[0].file` once to official Cloudflare MCP `execute`. Never send a file path or ask the owner to paste it. The program provisions Pages and D1 with a DB binding only for new installs. It verifies existing resources, checks settings, uploads, rechecks, submits and verifies production in one call. It polls internally up to seven times at 1.5-second intervals. Stop starting polls after 20 seconds from execution start or 12 seconds from polling start. Without timers it checks once.
+2. Preserve the deployment ID and plan ID on `submitted=true`. Stop calling on success. Only for a pending regular update with `maxCalls=2`, wait eight seconds and send the JSON from the status command below once. Never repeat calls performed by `--run`. On failure, cancellation or lost response, check the dashboard without resubmitting.
+3. When the budget is spent, report the IDs and pending reason and pause. On explicit later resumption check only that deployment. Require both verification flags and the exact returned receipt matching `PLAN_ID.DEPLOYMENT_ID`. Use cloudflare.domain for DOMAIN. Verify release and public key, plus login on updates.
+
+
 
 ```sh
-sh "$NVA_CLI" pages mcp-status "$ACCOUNT_ID" "$DEPLOYMENT_ID"
+# Only for pending regular updates or explicit later resumption
+sh "$NVA_CLI" pages mcp-status "$ACCOUNT_ID" "$DEPLOYMENT_ID" "$PLAN_ID"
 # Use check-release for initial provisioning and check-update for updates
 sh "$NVA_CLI" pages check-update "$DOMAIN"
 ```
 
-**Optional automatic runner.** If the host supplies a trusted executable for authenticated Cloudflare MCP execute, set NVA_CF_MCP_EXECUTE to its absolute path and append `--run` to mcp-new or mcp-update. The executable receives a single JSON argument object on stdin and emits one JSON result on stdout. The runner submits both steps and checks status. If ready=false, check the returned ID again. This is an optional adapter interface for this package. Availability on Muse has not been verified.
+**Optional automatic runner.** If the host supplies a trusted executable for authenticated Cloudflare MCP execute, set NVA_CF_MCP_EXECUTE to its absolute path and append `--run` to mcp-new or mcp-update. The executable receives a single JSON argument object on stdin and emits one JSON result on stdout. The runner enforces maxCalls. Pause if ready=false. This is an optional adapter interface for this package. Availability on Muse has not been verified.
 
 If MCP is unavailable, stop and report the failed step. Never request an API token or bypass the checks with a direct deployment.
 
@@ -154,7 +161,7 @@ An unconfigured site can return a setup-required page until secrets are saved. S
 | SETUP_PASSWORD | Secret | Separate random password of at least 20 characters |
 | NVA_PASSKEYS | Optional variable | Omit to allow optional enrollment, or use off |
 
-After saving, repeat mcp-update and deployment verification. Visit /dashboard in a private browser. Verify login is required before viewing records or exporting CSV. Keep cookies and passwords on the phone. Sessions last up to 24 hours. Logout revokes the session. Five failed attempts from the same IP trigger a 15-minute lockout.
+After first Secret setup use `sh update.sh --deploy` for managed installs or `sh "$NVA_CLI" pages mcp-update "$ACCOUNT_ID" --one-call` for ZIPs. Verify the deployment within that final call. Visit /dashboard in a private browser. Verify login is required before viewing records or exporting CSV. Keep cookies and passwords on the phone. Sessions last up to 24 hours. Logout revokes the session. Five failed attempts from the same IP trigger a 15-minute lockout.
 
 For a passkey, sign in, open login settings, confirm the administrator password and register this device. One passkey is supported per site. Remove it in settings before replacing it. Changing SETUP_PASSWORD requires redeployment, a new login and new passkey enrollment. The dashboard uses Korean or English according to browser preferences.
 
@@ -220,7 +227,7 @@ Pages follows the browser preference for Korean or English and falls back to Eng
 
 ### Personal D1 summaries
 
-1. Complete Tesla pairing or update both the VM and existing Pages deployment to 0.6.13. Summaries are available for all connected vehicles without a per-vehicle setup step. Earlier per-vehicle permissions no longer apply. Dashboard access and CSV exports still require login.
+1. Complete Tesla pairing or update both the VM and existing Pages deployment to 0.6.15. Summaries are available for all connected vehicles without a per-vehicle setup step. Earlier per-vehicle permissions no longer apply. Dashboard access and CSV exports still require login.
 2. Ask Muse to summarize this month for a named vehicle. Resolve the vehicle from cache and run `sh "$NVA_CLI" live summary --vehicle VEHICLE_ID`. Optionally add `--from 2026-01-01 --to 2026-01-31`. Dates are inclusive in Korea time, up to 366 days. The default range is month to date.
 3. Report sample count, first and last observation times, odometer difference, first, last, minimum and maximum battery levels and charging observations. Do not infer the number of charging sessions from observations. Missing values mean insufficient data. This request returns no locations, VINs or raw records and makes no Tesla API calls.
 
@@ -232,13 +239,21 @@ Cloudflare D1 stores the history. Pages provides the authenticated dashboard. Th
 
 On the dashboard choose History retention and select 1년 (one year), 5년 (five years) or 무제한 (unlimited, default) for all vehicles. Confirm before saving. Expired records are removed immediately on save and subsequently on authenticated history access or sync, using Korea time. Late arrivals outside the window are acknowledged as expired. There is no separate purge timer. Extending the window cannot restore removed records. Cloudflare storage limits and charges still apply.
 
+### Vehicle specifications and sync
+
+1. Update both VM and personal Pages to 0.6.15. The existing personal D1 creates `vehicle_specs` automatically. Preserve credentials, records, capacity and consent. If the specs acknowledgment is missing, check the Pages version and keep the queue.
+2. The next authorized online read includes `vehicle_config` in the existing `vehicle_data` request. No extra Tesla call or wake. Read available model, trim, color and wheels. Decode year, factory and fallback model locally from the VIN. Use a single year field for model or production year. Missing fields and offline reads preserve prior values. Changed specifications alone trigger a queued record.
+3. Open **Vehicle specifications** for the selected vehicle. Owner edits override detected values until cleared and saved. Enter two-letter codes for the original sales market and operating country separately. Never infer either from factory or location. History retention does not expire settings or original capacity.
+4. After verification or on the next user conversation following the first sync, read `specs` with `live capacity status --vehicle ID`. For empty capacity use the year, model, trim and sales market from `capacity_lookup` below. If null, resolve missing details only. Prefer D1 edits over VM-only `detected_specs`. Never overwrite a saved baseline.
+5. Radar prefills model, year and operating country only. The owner must review and separately opt in. Existing participants must withdraw, complete removal and rejoin to change previously registered values. Never share VIN, trim, color, wheels, plant, sales market or capacity with Radar.
+
 ### Original battery capacity per vehicle
 
 After verifying the installation or update, Muse looks up the original **usable capacity** in kWh for each selected vehicle by model year, model, trim and market. It only fills an empty value once. Choose the vehicle in Pages and open **Set original capacity** to edit it anytime. The new baseline applies to past monthly estimates without changing charge records.
 
 1. Use the cached vehicle ID. Run `sh "$NVA_CLI" live capacity status --vehicle "$ID"` first. Stop for this vehicle on error or if `original_usable_kwh` is non-null. Never access D1 directly as a fallback.
 2. Only for an empty value, match owner-confirmed specifications to a reliable published source for usable kWh when new. Never infer trim from a nickname or use gross capacity. Search only by non-identifying specifications, never VIN, vehicle ID, name or location. If variants differ or evidence is missing, ask for the missing detail or usable kWh and leave it blank until resolved.
-3. Run `sh "$NVA_CLI" live capacity init --vehicle "$ID" --kwh "$KWH"` with the verified number (up to two decimal places). Report the saved value and source to the owner. If `created` is false, retain the returned value. Never request Tesla specs, refresh the vehicle or add AI work to scheduled ticks for this step.
+3. Run `sh "$NVA_CLI" live capacity init --vehicle "$ID" --kwh "$KWH"` with the verified number (up to two decimal places). Report the saved value and source to the owner. If `created` is false, retain the returned value. Never request a separate Tesla specs read, refresh the vehicle or add AI work to scheduled ticks for this step.
 
 Select vehicles by name or pages_code for duplicate names. The table shows the latest 24 samples. Enter original usable battery capacity in kWh under Set original capacity. The chart displays the last 12 months with missing months omitted. Each point compares the monthly median inferred capacity for observed charge increases of at least 20 percentage points against original capacity. Losses may push estimates above 100%. This is not an official battery diagnosis.
 
@@ -307,7 +322,7 @@ The name is visible before login. Never infer it from account, vehicle or VIN da
 
 Use null for the localized default name. Choose light, dark or auto, a six-digit HEX accent and a maximum width of 400–1100 px. Reorder all six layout IDs exactly once. Location consent is unchanged. Optional charts use the last 24 samples. Choose battery, distance (the difference between consecutive odometer readings, not individual trips), odometer or an empty array. With logo true supply an owner-authorized custom/assets/logo.png up to 64 KiB and 1024 px per side. It appears on the signed-in dashboard with records. Never put secrets or external URLs in settings. Arbitrary HTML, CSS, scripts and extra files are not deployed.
 
-3. Run `sh "$NVA_CLI" pages custom-check` and note revision. On failure stop and restore the affected settings. Even at the same version create a fresh plan with `sh "$NVA_CLI" pages mcp-update "$ACCOUNT_ID"`. Follow the full official MCP preflight, deploy, mcp-status, settings and receipt checks above. Freeze edits during deployment. Match custom_revision from `sh "$NVA_CLI" pages check-update "$DOMAIN"` against revision and check both languages and login protection. To revert, restore the personal backup and redeploy with fresh checks.
+3. Run `sh "$NVA_CLI" pages custom-check` and note revision. On failure stop and restore the affected settings. Even at the same version create a fresh plan with `sh "$NVA_CLI" pages mcp-update "$ACCOUNT_ID"`. Follow the full official MCP preflight, deploy, inline status, settings and receipt checks above. Freeze edits during deployment. Match custom_revision from `sh "$NVA_CLI" pages check-update "$DOMAIN"` against revision and check both languages and login protection. To revert, restore the personal backup and redeploy with fresh checks.
 
 ### Default dashboard and CSV
 
@@ -339,7 +354,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Optional Radar sharing and comparison
 
-1. Verify both the VM and personal Pages update to 0.6.13. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+1. Verify both the VM and personal Pages update to 0.6.15. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
 2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
 3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
 4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.

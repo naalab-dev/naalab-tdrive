@@ -199,7 +199,9 @@ async function originalCapacity(db,payload,origin) {
   await db.prepare('CREATE TABLE IF NOT EXISTS car_specs (car TEXT PRIMARY KEY, capacity REAL NOT NULL)').run();
   const inserted=kwh!==undefined && await db.prepare('INSERT OR IGNORE INTO car_specs (car,capacity) VALUES (?,?) RETURNING capacity').bind(car,kwh).first();
   const current=inserted || await db.prepare('SELECT capacity FROM car_specs WHERE car=?').bind(car).first();
-  return Response.json({nonce,created:!!inserted,kwh:current?.capacity??null},{headers});
+  const profile=await readSpecs(db,car);
+  return Response.json({nonce,created:!!inserted,kwh:current?.capacity??null,
+    ...(kwh===undefined && {specs:profile.values})},{headers});
 }
 async function reportHistory(db,payload,origin) {
   const {site,kind,car,nonce,at,start,end}=payload;
@@ -227,7 +229,35 @@ async function reportHistory(db,payload,origin) {
   if (row.odometer_delta_km<0) row.odometer_delta_km=null;
   return Response.json({nonce,summary:row},{headers});
 }
-const radarModels=['Model 3','Model Y','Model S','Model X','Cybertruck','Roadster','Semi'];
+async function ensureSpecs(db){
+  await db.prepare(`CREATE TABLE IF NOT EXISTS vehicle_specs (
+    car TEXT PRIMARY KEY, observed INTEGER NOT NULL DEFAULT 0,
+    detected TEXT NOT NULL DEFAULT '{}', overrides TEXT NOT NULL DEFAULT '{}')`).run();
+}
+async function readSpecs(db,car){
+  await ensureSpecs(db);
+  const row=await db.prepare('SELECT detected,overrides FROM vehicle_specs WHERE car=?').bind(car).first();
+  const detected=cleanSpecs(JSON.parse(row?.detected??'{}'));
+  const overrides=cleanSpecs(JSON.parse(row?.overrides??'{}'));
+  return {detected,overrides,values:{...detected,...overrides}};
+}
+function specsForm(car,profile){
+  const {detected,overrides,values}=profile;
+  const labels={model:'모델',year:'연식',trim:'트림',color:'외장 색상',wheels:'휠 종류',plant:'생산 공장',market:'판매 지역 코드',country:'운행 국가 코드'};
+  const fields=specKeys.map(k=>{
+    const auto=detected[k]||'—', manual=overrides[k]||'';
+    const control=k==='model'
+      ? '<select name="model"><option value="">'+auto+'</option>'+radarModels.map(m=>'<option'+(m===manual?' selected':'')+'>'+m+'</option>').join('')+'</select>'
+      : `<input name="${k}" value="${manual}" placeholder="${auto}" ${k==='year'?'type="number" min="2008" max="'+(new Date().getUTCFullYear()+1)+'"':k==='market'||k==='country'?'pattern="[a-zA-Z]{2}" maxlength="2"':'maxlength="60"'}>`;
+    return `<label>${labels[k]} · ${values[k]||'—'}${control}</label>`;
+  }).join('');
+  return `<details><summary>차량 사양 · ${[values.model,values.year,values.trim].filter(Boolean).join(' · ')||'—'}</summary>
+    <p>빈칸은 자동값을 사용합니다. 국가 코드는 두 글자로 입력하세요.</p>
+    <form method="post" action="/dashboard"><input type="hidden" name="car" value="${car}">${fields}
+    <button name="specs" value="save">사양 저장</button></form>
+    <p>기존 출고 용량과 Radar 등록 정보는 자동으로 바뀌지 않습니다.</p></details>`;
+}
+
 const firmwareValue=v=>typeof v==='string' && /^\d{4}(?:\.\d{1,4}){1,4}$/.test(v)?v:'unknown';
 async function radarCall(db,car,action){
   const link=await db.prepare('SELECT * FROM radar_links WHERE car=?').bind(car).first();
@@ -242,7 +272,7 @@ async function radarCall(db,car,action){
     if(!await db.prepare('SELECT 1 FROM radar_links WHERE car=? AND token=? AND revoked=0').bind(car,token).first())return null;
   }
   try{
-    const response=await fetch('https://naalab-radar.pages.dev/api/report',{method:'POST',redirect:'error',signal:AbortSignal.timeout(4500),
+    const response=await fetch('https://naalab-radar.pages.dev/api/report',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(4500),
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});
     if(!response.ok)return null;
     const result=await response.json();
@@ -252,16 +282,16 @@ async function radarCall(db,car,action){
     return result;
   }catch{return null}
 }
-async function radarPanel(db,car,ready,result){
+async function radarPanel(db,car,ready,result,values={}){
   const link=await db.prepare('SELECT * FROM radar_links WHERE car=?').bind(car).first();
   const start=`<form method="post" action="/dashboard"><input type="hidden" name="car" value="${car}">`;
   if(link?.revoked)return start+'<p>Radar 삭제 대기 · 전송 중지</p><button name="radar" value="remove">삭제 재시도</button></form>';
   if(!ready)return '';
   if(!link)return start+`<h3>Radar 외부 통계 참여</h3>
     <p>NAALab Radar (naalab-radar.pages.dev)에 랜덤 ID, 모델, 연식, 국가, 펌웨어와 FSD 버전을 지금부터 최신 기록 동기화 시 전송합니다. 참여는 선택입니다. 집계와 차량 비교에 사용하며, 90일간 수신이 없으면 다음 통계 조회 시 삭제합니다. 철회 시 원격 삭제를 요청합니다.</p>
-    <label>모델<select required name="model"><option value="">—</option>${radarModels.map(m=>'<option>'+m+'</option>').join('')}</select></label>
-    <label>연식<input required type="number" name="year" min="2008" max="${new Date().getUTCFullYear()+1}"></label>
-    <label>국가 코드<input required name="country" placeholder="KR" pattern="[A-Za-z]{2}" maxlength="2"></label>
+    <label>모델<select required name="model"><option value="">—</option>${radarModels.map(m=>'<option'+(values.model===m?' selected':'')+'>'+m+'</option>').join('')}</select></label>
+    <label>연식<input required type="number" name="year" value="${values.year||''}" min="2008" max="${new Date().getUTCFullYear()+1}"></label>
+    <label>국가 코드<input required name="country" value="${values.country||''}" placeholder="KR" pattern="[A-Za-z]{2}" maxlength="2"></label>
     <label><input required type="checkbox" name="permission" value="radar-v1">이 차량의 외부 통계 전송에 별도로 동의합니다.</label>
     <button name="radar" value="enable">Radar 전송 시작</button></form>`;
   const c=result?.comparison;
@@ -271,6 +301,8 @@ async function radarPanel(db,car,ready,result){
   return start+`<h3>Radar · ${link.model} · ${link.year} · ${link.country}</h3>
     <p>${link.sent?'전송 완료':'전송 대기'}</p>${comparison}
     <p>같은 국가·모델·연식의 다른 참여 차량 20대 이상이 기준입니다. 실제 업데이트 가능 여부나 확률을 의미하지 않습니다.</p>
+    ${['model','year','country'].some(k=>values[k] && values[k]!==link[k])?
+      '<p>저장한 사양과 Radar 정보가 다릅니다. 변경하려면 참여를 철회한 뒤 다시 참여하세요.</p>':''}
     <button name="radar" value="compare">내 차량 버전 비교</button>
     <button class="soft" name="radar" value="publish">최신 기록 다시 전송</button></form>
     ${start}<button class="soft" name="statistics" value="off">참여 철회 및 ID 삭제</button></form>`;
@@ -308,6 +340,8 @@ function statisticsForm(car,state,label) {
 async function showHistory(request, env) {
   const form = request.method==='POST' ? await request.formData() : new FormData();
   const db = env.DB;
+  if(form.has('specs') && (form.get('specs')!=='save' || !/^[a-f0-9]{24}$/.test(form.get('car')) ||
+    [...form.keys()].some(k=>!['car','specs',...specKeys].includes(k)||form.getAll(k).length!==1)))return deny(400);
   const format=form.get('format');
   if(format!==null && !['html','csv'].includes(format)) return deny(400);
   if(format==='csv' && (form.has('retention') || form.has('capacity') || form.getAll('car').length>1)) return deny(400);
@@ -367,6 +401,14 @@ async function showHistory(request, env) {
     ? results[0].car : form.get('car') || results[0].car;
   if (!results.some(row=>row.car===car)) return deny();
   await db.prepare('CREATE TABLE IF NOT EXISTS car_specs (car TEXT PRIMARY KEY, capacity REAL NOT NULL)').run();
+  if(form.has('specs')){
+    const entries=specKeys.filter(k=>form.get(k)?.trim()).map(k=>[k,['market','country'].includes(k)?form.get(k).trim().toUpperCase():form.get(k).trim()]);
+    const overrides=cleanSpecs(Object.fromEntries(entries));
+    if(entries.length!==Object.keys(overrides).length)return deny(400);
+    await ensureSpecs(db);
+    await db.prepare(`INSERT INTO vehicle_specs(car,overrides) VALUES(?,?)
+      ON CONFLICT(car) DO UPDATE SET overrides=excluded.overrides`).bind(car,JSON.stringify(overrides)).run();
+  }
   if (form.has('capacity')) {
     const capacity = Number(form.get('capacity'));
     if (car==='legacy' || !form.has('car') || !Number.isFinite(capacity) || capacity<1 || capacity>1000) return deny(400);
@@ -398,8 +440,9 @@ async function showHistory(request, env) {
     <label><span class="sr">차량 선택</span><select name="car">${options}</select></label>
     ${results.length>1?'<button>기록 보기</button>':''}</form>`;
   const choice=await db.prepare('SELECT consent_at,uuid IS NOT NULL AS ready FROM statistics_opt_in WHERE car=?').bind(car).first();
-  const panel=await radarPanel(db,car,choice?.ready,radarResult);
-  const participation=car==='legacy'?'':statisticsForm(car,choice,vehicleLabel(record));
+  const profile=await readSpecs(db,car);
+  const panel=await radarPanel(db,car,choice?.ready,radarResult,profile.values);
+  const participation=car==='legacy'?'':specsForm(car,profile)+statisticsForm(car,choice,vehicleLabel(record));
   const notice=radarResult?.failed?'<p>Radar 요청 실패 · 다시 시도하세요.</p>':'';
   return dashboard(rows,record.updated,picker,spec?.capacity,car,[...months.values()].sort((a,b)=>a.month.localeCompare(b.month)),usage,retry+retired+retention,interval,participation+notice+panel);
 }
@@ -485,6 +528,10 @@ async function saveHistory(db, payload, origin) {
   if (typeof car!=='string' || !/^[a-f0-9]{24}$/.test(car)) return deny();
   if (site!==origin || kind!=='append-v1' || !Number.isSafeInteger(at) || Math.abs(Date.now()-at)>120000 ||
       !Array.isArray(rows) || rows.length>500 || typeof payload.location!=='boolean') return deny();
+  const specs=payload.specs;
+  if(specs!==undefined && (!specs || !Number.isSafeInteger(specs.at) || specs.at<=0 || specs.at>at+120000 ||
+     !specs.values || !Object.keys(specs.values).length ||
+     Object.keys(cleanSpecs(specs.values)).length!==Object.keys(specs.values).length))return deny(400);
   const clean = [];
   for (const {at,battery,charging,km,energy,lat,lon,k,fsd,firmware} of rows) {
     if (typeof k!=='string' || !ticketPattern.test(k)) return deny();
@@ -506,6 +553,12 @@ async function saveHistory(db, payload, origin) {
   await ensureHistory(db);
   const {cutoff}=await expireHistory(db);
   const retained=clean.filter(x=>x.at>=cutoff);
+  if(specs){
+    await ensureSpecs(db);
+    await db.prepare(`INSERT INTO vehicle_specs(car,observed,detected) VALUES(?,?,?)
+      ON CONFLICT(car) DO UPDATE SET observed=excluded.observed,detected=json_patch(vehicle_specs.detected,excluded.detected)
+      WHERE vehicle_specs.observed<=excluded.observed`).bind(car,specs.at,JSON.stringify(cleanSpecs(specs.values))).run();
+  }
   const name = typeof payload.name==='string' ? payload.name.trim().slice(0,100) : '';
   await db.prepare('INSERT INTO car_names VALUES (?,?,?) ON CONFLICT(car) DO UPDATE SET name=excluded.name,changed=excluded.changed WHERE car_names.changed<=excluded.changed')
     .bind(car,name,at).run();
@@ -524,7 +577,7 @@ async function saveHistory(db, payload, origin) {
     if(!sent)await db.prepare('UPDATE radar_links SET sent=NULL WHERE car=? AND revoked=0').bind(car).run();
   }
   const statistics=!choice?null:choice.uuid?await hash(choice.uuid):'pending';
-  return Response.json({ack:await hash(JSON.stringify(payload)),statistics,stored:retained.length,expired:clean.length-retained.length},{headers});
+  return Response.json({ack:await hash(JSON.stringify(payload)),statistics,...(specs && {specs_saved:true}),stored:retained.length,expired:clean.length-retained.length},{headers});
 }
 
 async function authorizeVM(request, db, origin) {

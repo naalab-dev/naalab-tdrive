@@ -1,5 +1,9 @@
 # Agent operating instructions
 
+**Muse installation requires personal Cloudflare Pages and D1.** Do not offer a standalone install. If disconnected, guide the owner through OAuth and pause. Demo checks and ZIP preparation are preliminary. Phone pairing, history sync, dashboard and CSV, D1 summaries, spec editing and Radar participation require the personal site.
+
+**Cloudflare deployment limit** — Allocate one MCP `execute` to provisioning and one to publication after initial Secret setup. Regular updates use one call plus at most one read-only status call. Never request a third call automatically. The package limits tool calls. Host prompts, initial OAuth, manual Secret entry and Tesla authorization are separate. Reuse the connected account without repeated discovery.
+
 **[Git 주소로 시작하는 대화형 설치](MUSE_INSTALL_KO.md#git-주소로-시작하는-대화형-설치)** · **[Guided setup from a repository URL](MUSE_INSTALL_EN.md#guided-setup-from-a-repository-url)**
 
 뮤즈에 `https://github.com/naalab-dev/naalab-tdrive.git`만 전달해도 위 안내에 따라 설치 또는 업데이트 점검을 시작합니다. 뮤즈는 사용자의 언어로 한 단계씩 안내하고, 직접 승인할 때는 기다린 후 결과를 검증합니다. 기존 정상 인증은 유지합니다.
@@ -22,7 +26,7 @@ Only enable location for explicitly chosen vehicle IDs. Offer names and masked V
 9. Never start an HTTP server or expose local files simply to make a connector work. Cloud-hosted remote MCP clients cannot automatically access this local stdio server. Use only integration facilities documented by the host.
 10. Package README describes current limits. Official API availability, API pricing, Tesla agreement, AI-provider rules, VM retention and secret access all remain applicable. Personal use is not an exemption.
 
-11. For deployment, prefer the official Cloudflare OAuth MCP as documented in MUSE_INSTALL_EN.md. Never request a personal API token. Use mcp-update for an existing site. Require preflight and post-deployment settings verification, then check-update. Use only the receipt returned by the matching successful MCP status. Do not change compatibility flags, rewrite redacted values or bypass failures. See MUSE_INSTALL_EN.md. Keep generated MCP inputs, data and credentials out of Git. The CLI removes queued snapshots only after matching D1 acknowledgments. Never manually clear the queue to resolve upload failures.
+11. For deployment, prefer the official Cloudflare OAuth MCP as documented in MUSE_INSTALL_EN.md. Never request a personal API token. Use mcp-update for an existing site. Require preflight and post-deployment settings verification, then check-update. Use only the receipt returned by the matching successful inline or resumed MCP status. Do not change compatibility flags, rewrite redacted values or bypass failures. See MUSE_INSTALL_EN.md. Keep generated MCP inputs, data and credentials out of Git. The CLI removes queued snapshots only after matching D1 acknowledgments. Never manually clear the queue to resolve upload failures.
 
 12. Relay budget.notification privately, deduplicate by ID and acknowledge only successful delivery. Never enable overage automatically. Ask the owner about paid use for the current month, require explicit consent and follow the installation guide. Do not disable the host timer during a budget pause. Use only the signed summary command for requested D1 reports, never direct SQL as a fallback for denied access. Do not initiate a Tesla refresh to produce a stored-history report.
 
@@ -32,13 +36,21 @@ Only enable location for explicitly chosen vehicle IDs. Offer names and masked V
 
 14. Keep the original data directory's custom/ across upgrades. Use pages custom-name for the owner's chosen public display name and pages custom-init for supported presentation settings only. Never infer a real name or change identity, auth or resources. Follow MUSE_INSTALL_EN.md for custom-check, mcp-update and post-deployment revision verification.
 
+## Vehicle specifications and sync
+
+1. Update both VM and personal Pages to 0.6.15. The existing personal D1 creates `vehicle_specs` automatically. Preserve credentials, records, capacity and consent. If the specs acknowledgment is missing, check the Pages version and keep the queue.
+2. The next authorized online read includes `vehicle_config` in the existing `vehicle_data` request. No extra Tesla call or wake. Read available model, trim, color and wheels. Decode year, factory and fallback model locally from the VIN. Use a single year field for model or production year. Missing fields and offline reads preserve prior values. Changed specifications alone trigger a queued record.
+3. Open **Vehicle specifications** for the selected vehicle. Owner edits override detected values until cleared and saved. Enter two-letter codes for the original sales market and operating country separately. Never infer either from factory or location. History retention does not expire settings or original capacity.
+4. After verification or on the next user conversation following the first sync, read `specs` with `live capacity status --vehicle ID`. For empty capacity use the year, model, trim and sales market from `capacity_lookup` below. If null, resolve missing details only. Prefer D1 edits over VM-only `detected_specs`. Never overwrite a saved baseline.
+5. Radar prefills model, year and operating country only. The owner must review and separately opt in. Existing participants must withdraw, complete removal and rejoin to change previously registered values. Never share VIN, trim, color, wheels, plant, sales market or capacity with Radar.
+
 ## Original battery capacity
 
 After verifying the installation or update, Muse looks up the original **usable capacity** in kWh for each selected vehicle by model year, model, trim and market. It only fills an empty value once. Choose the vehicle in Pages and open **Set original capacity** to edit it anytime. The new baseline applies to past monthly estimates without changing charge records.
 
 1. Use the cached vehicle ID. Run `sh "$NVA_CLI" live capacity status --vehicle "$ID"` first. Stop for this vehicle on error or if `original_usable_kwh` is non-null. Never access D1 directly as a fallback.
 2. Only for an empty value, match owner-confirmed specifications to a reliable published source for usable kWh when new. Never infer trim from a nickname or use gross capacity. Search only by non-identifying specifications, never VIN, vehicle ID, name or location. If variants differ or evidence is missing, ask for the missing detail or usable kWh and leave it blank until resolved.
-3. Run `sh "$NVA_CLI" live capacity init --vehicle "$ID" --kwh "$KWH"` with the verified number (up to two decimal places). Report the saved value and source to the owner. If `created` is false, retain the returned value. Never request Tesla specs, refresh the vehicle or add AI work to scheduled ticks for this step.
+3. Run `sh "$NVA_CLI" live capacity init --vehicle "$ID" --kwh "$KWH"` with the verified number (up to two decimal places). Report the saved value and source to the owner. If `created` is false, retain the returned value. Never request a separate Tesla specs read, refresh the vehicle or add AI work to scheduled ticks for this step.
 
 ## Community statistics
 
@@ -52,7 +64,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Optional Radar sharing and comparison
 
-1. Verify both the VM and personal Pages update to 0.6.13. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+1. Verify both the VM and personal Pages update to 0.6.15. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
 2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
 3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
 4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.

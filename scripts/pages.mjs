@@ -70,11 +70,12 @@ function prepare(mobile, update = false) {
     writeFileSync(join(dir,'passkey.js'),localizedPasskey(readFileSync(new URL('../templates/mobile/passkey.js',import.meta.url),'utf8')));
     const worker = readFileSync(new URL('../templates/mobile/worker.js',import.meta.url),'utf8')
       .replace('INSTALL_VERSION',version).replace('INSTALL_PUBLIC_KEY',encode(verifier)).replace('INSTALL_VEHICLE_KEY',encode(key));
+    const specs = readFileSync(new URL('../lib/specs.js',import.meta.url),'utf8');
     const battery = readFileSync(new URL('../lib/battery.js',import.meta.url),'utf8');
     const access = readFileSync(new URL('../templates/mobile/access.js',import.meta.url),'utf8');
     const library = readFileSync(new URL('../templates/mobile/webauthn.txt',import.meta.url),'utf8');
     const presentation='const appearance='+JSON.stringify({name:profile.settings.name,revision:profile.revision,layout:profile.settings.layout,charts:profile.settings.charts,logo:profile.settings.logo})+';';
-    writeFileSync(join(dir,'_worker.js'),[library,battery,presentation,localizedWorker(worker,access,screen,s=>customizeScreen(s,profile))].join('\n'),{flag:'wx'});
+    writeFileSync(join(dir,'_worker.js'),[library,battery,specs,presentation,localizedWorker(worker,access,screen,s=>customizeScreen(s,profile))].join('\n'),{flag:'wx'});
   }
   return { upload_directory: dir, signing_key_file: keyPath, cloudflare, needs_adoption: !cloudflare };
 }
@@ -119,14 +120,14 @@ async function run() {
     requireValue(/^[a-f0-9]{32}$/i.test(domain ?? ''),'invalid_account_id');
     const {plan,status} = await import('./pages-mcp.mjs');
     if (action==='mcp-status') {
-      requireValue(extra.length===1 && /^[0-9a-f-]{32,36}$/i.test(extra[0]) && savedResources(),'invalid_deployment');
-      return status(domain,savedResources(),extra[0]);
+      requireValue((extra.length===1 || (extra.length===2 && /^[a-f0-9]{32}$/.test(extra[1]))) && /^[0-9a-f-]{32,36}$/i.test(extra[0]) && savedResources(),'invalid_deployment');
+      return status(domain,savedResources(),extra[0],extra[1]);
     }
-    requireValue(!extra.length || (extra.length===1 && extra[0]==='--run'),'unexpected_arguments');
+    requireValue(new Set(extra).size===extra.length && extra.every(v=>['--run','--one-call'].includes(v)),'unexpected_arguments');
     const create = action==='mcp-new';
     if (create) requireValue(installationResources()?.generated,'new_installation_required');
-    const prepared=plan(domain,prepareMobile(!create),create);
-    if (!extra.length) return prepared;
+    const prepared=plan(domain,prepareMobile(!create),create,extra.includes('--one-call'));
+    if (!extra.includes('--run')) return prepared;
     const {runPlan}=await import('./mcp-run.mjs');
     const result=await runPlan(domain,prepared);
     if (!create && result.ready) {

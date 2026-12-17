@@ -1,5 +1,9 @@
 # naalab-tdrive
 
+**뮤즈 설치에는 개인 Cloudflare Pages와 D1이 필수입니다.** 단독 설치를 제안하지 않습니다. 연결이 없으면 OAuth 연결을 안내하고 멈춥니다. 데모와 ZIP 준비는 설치 완료가 아닙니다. 개인 사이트 없이는 이 패키지의 휴대폰 인증, 기록 동기화, 대시보드·CSV, D1 요약, 사양 편집과 Radar 통계 참여를 사용할 수 없습니다.
+
+**Cloudflare 배포 호출 한도** — 신규 설치는 첫 사이트 생성과 Secret 저장 후 배포에 각각 한 번, 일반 업데이트는 한 번과 필요시 상태 확인 한 번까지 사용합니다. 한 작업에서 세 번째 호출을 자동 요청하지 않습니다. 이 한도는 패키지의 MCP `execute` 호출 기준입니다. 호스트 승인 화면 수, 최초 OAuth 연결, 직접 입력하는 Secret과 Tesla 인증은 별개입니다. 기존 계정과 연결을 재사용하고 별도 계정 조회를 반복하지 않습니다.
+
 **[Git 주소로 시작하는 대화형 설치](MUSE_INSTALL_KO.md#git-주소로-시작하는-대화형-설치)** · **[Guided setup from a repository URL](MUSE_INSTALL_EN.md#guided-setup-from-a-repository-url)**
 
 뮤즈에 `https://github.com/naalab-dev/naalab-tdrive.git`만 전달해도 위 안내에 따라 설치 또는 업데이트 점검을 시작합니다. 뮤즈는 사용자의 언어로 한 단계씩 안내하고, 직접 승인할 때는 기다린 후 결과를 검증합니다. 기존 정상 인증은 유지합니다.
@@ -42,10 +46,10 @@ sh install.sh --account "$ACCOUNT_ID"
 
 루트의 install.sh는 최초 설치와 업데이트를 자동 구분한다. 원격의 가장 높은 정식 `vX.Y.Z` 태그를 사용하고 정식 태그가 없으면 기본 브랜치를 사용한다. 같은 버전은 재설치하지 않는다. 배포할 코드가 바뀌면 반드시 버전을 올린다. 아래의 `scripts/install.sh`는 기존 ZIP용 도구로, 관리형 설치를 마친 뒤 중복 실행할 필요가 없다.
 
-- `awaiting_pages`이면 **기존 활성 버전은 유지 중**이다. `plan.steps`의 두 JSON 객체를 순서대로 공식 MCP execute에 전달한다. 첫 응답 verified=true를 확인한 후 두 번째를 보낸다. `candidate_cli`를 NVA_CLI로 사용해 2절의 mcp-status를 확인하고 ready=true와 settings_verified=true를 확인하고 결과의 receipt를 RECEIPT에 넣은 뒤 `sh install.sh --finish --receipt "$RECEIPT"`로 공개 키와 배포 버전을 확인한다. `--finish`가 실패하면 전파 상태부터 확인한다. 동일 명령 재실행은 대기 계획을 다시 보여주며 이미 제출한 배포를 중복 전송하지 않는다.
+- `awaiting_pages`이면 기존 VM을 유지한다. `candidate_cli`를 NVA_CLI로 사용한다. 이미 `submitted=true`이면 다시 배포하지 않는다. 미제출 계획만 `plan.steps[0].file`의 JSON 객체를 한 번 실행한다. 위 호출 한도에 따라 상태를 확인한다. 해당 계획과 배포의 `ready=true`, `settings_verified=true`와 일치하는 receipt를 받은 뒤에만 `sh install.sh --finish --receipt "$RECEIPT"`로 공개 키와 운영 버전을 확인하고 전환한다. 대기 중 설치 프로그램을 다시 실행해도 같은 계획이 나온다.
 - 인증된 호스트 어댑터 `NVA_CF_MCP_EXECUTE`가 있으면 실행과 확인을 자동 시도한다. `deployed`는 운영 공개 키와 버전 확인 후 VM 전환까지 마친 상태다. `current`는 이미 같은 버전이다. 새 사이트에서 Production 비밀 설정을 저장했거나 재배포만 필요하면 `sh update.sh --deploy`를 사용한다. 이전 안내의 수동 신규 생성 단계는 반복하지 않는다.
 - 활성화 후 JSON의 `cli`를 NVA_CLI로 사용한다. 이 경로는 항상 `current/scripts/muse-cli.sh`로 끝난다. 데이터 경로는 자동으로 복원된다. 기존 ZIP에서 이전할 때는 기존 호스트 예약의 실행 경로만 한 번 교체하고 시간과 비밀 주입을 유지한다. 설치 검증 후 신규 사용자는 아래의 휴대폰 설정과 인증 절차로 이어간다. 기존 연결이 정상이라면 재인증하지 않는다.
-- `sh install.sh --local`은 VM만 설치한다. 계정 정보가 없으면 로컬 설치 후 `pages: not_deployed`로 알려준다. 이후 `sh install.sh --deploy --account "$ACCOUNT_ID"`로 연결한다. OAuth 승인, Tesla 앱 등록과 비밀 입력은 소유자가 직접 한다.
+- `cloudflare_required`는 미설치 또는 업데이트 보류입니다. 연결 후 `sh install.sh --account "$ACCOUNT_ID"`로 재개합니다. 기존 버전과 대기 중인 배포를 유지합니다. `--local`은 이전 버전 복구에만 사용합니다.
 
 | 관리 작업 | 명령 |
 |---|---|
@@ -63,13 +67,13 @@ sh install.sh --account "$ACCOUNT_ID"
 소스 폴더 안의 파일을 저장소 최상위에 올린다. 숨김 폴더인 `.github/workflows/release.yml`과 `scripts/release-files.json`이 포함됐는지 확인한다. 파일을 추가하거나 삭제할 때는 배포 목록도 갱신한다. 버전 변경 시 package.json, package-lock.json 및 안내서의 버전을 맞춘다. 브랜치를 올린 다음 해당 커밋에 버전 태그를 올린다.
 
 ```sh
-git tag -a v0.6.13 -m "naalab-tdrive 0.6.13"
-git push origin v0.6.13
+git tag -a v0.6.15 -m "naalab-tdrive 0.6.15"
+git push origin v0.6.15
 ```
 
 GitHub Actions가 원본과 압축 해제본을 차례로 테스트한 후 ZIP과 SHA-256 파일을 GitHub Releases에 게시한다. 저장소에서 Actions와 릴리스 쓰기를 허용해야 한다. 로컬에서는 커밋된 작업 트리에서 `node scripts/release.mjs`로 생성하고 dist에서 `shasum -a 256 -c *.sha256`으로 확인한다.
 
-## 0.6.13 개인 Pages
+## 0.6.15 개인 Pages
 
 관리자 암호는 Cloudflare의 SETUP_PASSWORD Secret에서 지정합니다. 로그인은 24시간 유효하며 5회 실패 시 같은 IP에서 15분간 제한됩니다. 선택적으로 패스키를 등록해 사용할 수 있습니다. 로그인 후 차량별 출고 시 사용 가능 용량을 입력하면 관측 충전량 기준 추정 비율을 표시합니다.
 
@@ -95,7 +99,7 @@ GitHub Actions가 원본과 압축 해제본을 차례로 테스트한 후 ZIP�
 
 ### 개인 D1 요약 조회
 
-1. 신규 설치는 Tesla 연결을 마치고, 업데이트는 기존 VM과 같은 Pages 프로젝트에 0.6.13을 배포한다. 연결된 차량은 Pages에서 별도 허용 절차 없이 요약할 수 있다. 이전 버전의 차량별 허용·차단 설정은 적용되지 않는다. 웹 화면과 CSV 다운로드는 계속 로그인이 필요하다.
+1. 신규 설치는 Tesla 연결을 마치고, 업데이트는 기존 VM과 같은 Pages 프로젝트에 0.6.15을 배포한다. 연결된 차량은 Pages에서 별도 허용 절차 없이 요약할 수 있다. 이전 버전의 차량별 허용·차단 설정은 적용되지 않는다. 웹 화면과 CSV 다운로드는 계속 로그인이 필요하다.
 2. 뮤즈에 “이번 달 모델 Y 기록 요약해 줘”라고 요청한다. 뮤즈는 캐시에서 차량을 식별하고 `sh "$NVA_CLI" live summary --vehicle VEHICLE_ID`를 실행한다. 기간을 정하려면 `--from 2026-01-01 --to 2026-01-31`을 덧붙인다. 한국 시각 기준 양 끝 날짜를 포함해 최대 366일이며 기본은 이달 1일부터 오늘까지다. 여러 차량이면 사용자가 요청한 차량별로 실행한다.
 3. 기간, 표본 수, 첫·마지막 관측 시각, 계기판 거리 차이, 배터리 시작·종료·최저·최고, 충전 중 관측 횟수를 정리한다. 자료가 부족하면 미확인으로 표시한다. 관측 횟수를 실제 충전 횟수로 해석하지 않는다. 동기화 전 기록, 좌표, VIN과 원본 로그는 반환하지 않는다. Tesla API를 호출하지 않는다.
 
@@ -139,7 +143,7 @@ npm test
 
 ## 휴대폰으로 연결하고 정기 조회하기
 
-뮤즈에서 공식 Cloudflare OAuth MCP를 우선 사용합니다. 신규는 `pages mcp-new ACCOUNT_ID`, 업데이트는 `pages mcp-update ACCOUNT_ID`로 배포 입력을 만들고 뮤즈가 순서대로 execute를 호출합니다. 인증된 호스트 어댑터가 있으면 `--run`으로 자동 실행할 수 있습니다. 별도 API 토큰 발급은 필요 없습니다. 자산 해시용 @noble/hashes의 BLAKE3 번들 라이선스는 scripts/blake3.LICENSE에 있습니다.
+뮤즈에서 공식 Cloudflare OAuth MCP를 우선 사용합니다. 신규는 `pages mcp-new ACCOUNT_ID`, 업데이트는 `pages mcp-update ACCOUNT_ID`로 배포 입력을 만들고 뮤즈가 통합 배포를 실행합니다. 인증된 호스트 어댑터가 있으면 `--run`으로 자동 실행할 수 있습니다. 별도 API 토큰 발급은 필요 없습니다. 자산 해시용 @noble/hashes의 BLAKE3 번들 라이선스는 scripts/blake3.LICENSE에 있습니다.
 
 로그인한 Pages에서 D1 보유기간을 1년·5년·무제한(기본)으로 지정합니다. 동기화가 확인되면 VM 대기 로그를 삭제하고 위치 없는 최신 상태를 유지합니다. 과거 기록은 Pages에서 CSV로 내려받습니다.
 
@@ -252,6 +256,14 @@ node bin/nva.js command execute REQUEST_ID --confirm RETURNED_CONFIRMATION --use
 
 로그인 후 화면에 표시된 차량의 D1 보관 기록 전체를 CSV로 받는다. 화면은 최신 3건과 펼쳐 볼 수 있는 추가 기록을 합쳐 최대 24건을 보여준다. 파일은 UTF-8 BOM, 한국 시각(KST), 오래된 기록부터 정렬한다. 배터리 잔량·충전 상태·누적 거리·충전량·위도·경도를 포함하며 미수집 값은 빈칸이다. 위치가 포함된 파일은 비공개로 보관한다. 다운로드는 Tesla를 새로 조회하지 않는다.
 
+## 차량 사양과 동기화
+
+1. VM과 개인 Pages를 모두 0.6.15로 업데이트합니다. 기존 D1에 `vehicle_specs`가 자동으로 생깁니다. 기존 키, 차량 기록, 출고 용량과 통계 참여 설정은 유지합니다. 이전 Pages에서 사양 저장 확인이 오지 않으면 대기열을 지우지 말고 먼저 Pages 버전을 확인합니다.
+2. 다음에 허용된 온라인 조회에서 기존 `vehicle_data` 요청에 `vehicle_config`를 포함합니다. 별도 Tesla 요청이나 차량 깨우기는 없습니다. 모델·트림·외장 색상·휠 종류는 응답에서 읽고 VIN은 VM 안에서만 해석해 연식과 생산 공장을 채우고 모델을 보완합니다. 생산 연도와 모델 연식은 **연식** 한 칸에 표시합니다. 일부 사양이 빠지거나 차량이 오프라인이면 기존 값을 유지합니다. 사양만 바뀌어도 다음 기록 동기화에 포함합니다.
+3. 개인 Pages에서 대상 차량의 **차량 사양**을 엽니다. 직접 입력한 값이 자동값보다 우선하며 지우고 저장하면 자동값으로 돌아갑니다. 판매 지역과 운행 국가는 각각 두 글자 코드(KR 등)로 입력합니다. 생산 공장이나 위치로 추정하지 않습니다. 사양과 출고 용량은 기록 보유기간과 별개로 유지됩니다.
+4. 설치 검증 후 또는 첫 사양 동기화 이후 다음 사용자 대화에서 `live capacity status --vehicle ID`의 `specs`를 확인합니다. 용량이 비어 있으면 `capacity_lookup`의 연식·모델·트림·판매 지역을 아래 절차에 사용합니다. 값이 null이면 누락된 조건만 확인합니다. VM의 `detected_specs`는 자동값만 포함하므로 Pages 수정값이 있는 D1을 우선합니다. 기존 용량은 자동 변경하지 않습니다.
+5. Radar 신규 참여 화면에는 모델·연식·운행 국가만 미리 채웁니다. 소유자가 확인하고 별도로 외부 전송에 동의해야 합니다. 기존 참여 차량의 등록값을 바꾸려면 소유자가 직접 철회하고 삭제 완료 후 다시 참여합니다. VIN, 트림, 색상, 휠, 생산 공장, 판매 지역과 배터리 용량은 Radar에 전송하지 않습니다.
+
 ## 출고 배터리 용량
 
 설치 또는 업데이트 검증 후 사용자가 선택한 차량별로 뮤즈가 연식·모델·트림·판매 지역에 맞는 출고 시 **사용 가능 용량**(kWh)을 찾아 빈 항목에만 한 번 등록합니다. Pages에서 차량을 선택하고 **출고 용량 설정**을 열면 언제든 수정할 수 있습니다. 수정한 기준값은 과거 월별 컨디션에도 적용되며 충전 기록은 유지됩니다.
@@ -268,7 +280,7 @@ node bin/nva.js command execute REQUEST_ID --confirm RETURNED_CONFIRMATION --use
 
 ## Radar 외부 전송과 버전 비교
 
-1. 기존 개인 Pages와 VM을 모두 0.6.13로 업데이트하고 설정과 인증을 검증합니다. 통합 사이트는 별도 운영하므로 뮤즈가 배포하거나 개인 D1을 통합 사이트에 연결하지 않습니다. 기존 참여자도 외부 전송은 꺼진 상태로 시작합니다.
+1. 기존 개인 Pages와 VM을 모두 0.6.15로 업데이트하고 설정과 인증을 검증합니다. 통합 사이트는 별도 운영하므로 뮤즈가 배포하거나 개인 D1을 통합 사이트에 연결하지 않습니다. 기존 참여자도 외부 전송은 꺼진 상태로 시작합니다.
 2. 소유자가 개인 Pages에서 차량을 선택하고 **커뮤니티 통계** 참여를 선택합니다. ID 대기 중에는 다음 기록 업로드를 기다리거나 뮤즈에 해당 차량의 통계 설정 동기화를 요청한 후 다시 엽니다.
 3. 소유자가 **Radar 외부 통계 참여**에서 모델·연식·국가 코드(한국은 KR)를 확인하고 동의 체크 후 **Radar 전송 시작**을 누릅니다. 뮤즈가 대신 동의하지 않습니다. 거절해도 개인 기능은 모두 유지됩니다.
 4. 개인 Pages가 현재 최신 기록과 이후 기록 업로드 때 랜덤 ID, 모델, 연식, 국가, 펌웨어와 FSD 버전을 [Radar](https://naalab-radar.pages.dev)에 보냅니다. 별도 무작위 인증키를 사용합니다. VIN, 차량명, 좌표, 주행·충전 기록, Tesla 인증정보는 보내지 않습니다. Radar에는 ID와 인증키 해시, 최신 신고와 수신·버전 상승 관측 시각이 저장됩니다. 전송 대기 시 최신 기록 다시 전송을 선택합니다. 추가 Tesla 조회는 없습니다.

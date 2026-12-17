@@ -7,6 +7,7 @@ import {ensureProject} from './cloudflare.mjs';
 
 // Serialized into Cloudflare Code Mode. No host environment or credentials.
 async function execute(config, account, stage, payload, ensure) {
+  const started=Date.now();
   const check = (ok, reason) => { if (!ok) throw new Error(reason); };
   check(accountId===account,'account_mismatch');
   const base='https://api.cloudflare.com/client/v4';
@@ -68,25 +69,41 @@ async function execute(config, account, stage, payload, ensure) {
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
     return {hash,branch:project.production_branch,active:project.canonical_deployment?.id};
   }
-  if (stage==='status') {
-    const d=await api(path+'/deployments/'+payload);
-    check(d.id===payload && d.environment==='production','deployment_mismatch');
+  // Reuse the same checks for inline completion and read-only recovery.
+  async function inspectDeployment(id,expectedPlan) {
+    const d=await api(path+'/deployments/'+id,'GET',undefined,true);
+    if(!d)return {id,ready:false,status:'awaiting_deployment'};
+    check(d.id===id && d.environment==='production','deployment_mismatch');
     const progress={id:d.id,stage:d.latest_stage?.name,status:d.latest_stage?.status,ready:false};
     if (progress.stage!=='deploy' || progress.status!=='success') return progress;
     const tag=/^NVA5-(new|update)-([a-f0-9]{32})-([a-f0-9]{64})$/.exec(d.deployment_trigger?.metadata?.commit_message??'');
     check(tag,'deployment_snapshot_missing');
+    check(!expectedPlan || tag[2]===expectedPlan,'deployment_plan_mismatch');
     await ensure(config,api,false,check);
     const after=await inspect(tag[1]==='update',d);
     check(after.hash===tag[3],'production_settings_changed_after_deploy');
     if (after.active!==d.id) return {...progress,status:'awaiting_production'};
     return {...progress,ready:true,settings_verified:true,receipt:tag[2]+'.'+d.id};
   }
-  const verified=await ensure(config,api,stage==='create',check);
-  if (stage==='create') return verified;
-  if (stage==='verify') {
-    await inspect(true);
-    return {...verified,settings_verified:true};
+  async function waitForDeployment(id,expectedPlan) {
+    // Leave time for postflight and returning the submitted ID to the VM.
+    const deadline=Math.min(started+20000,Date.now()+12000);
+    let progress={id,ready:false,status:'awaiting_deployment'};
+    for(let attempt=0;attempt<7 && Date.now()<deadline;attempt++){
+      if(attempt){
+        if(typeof setTimeout!=='function' || Date.now()+1500>=deadline)break;
+        await new Promise(resolve=>setTimeout(resolve,1500));
+        if(Date.now()>=deadline)break;
+      }
+      progress=await inspectDeployment(id,expectedPlan);
+      if(progress.ready || ['failure','canceled','cancelled'].includes(progress.status))break;
+    }
+    return progress;
   }
+  if(stage==='status')return waitForDeployment(payload.id,payload.planId);
+  check(stage==='deploy','unexpected_stage');
+  const verified=await ensure(config,api,payload.create,check);
+  check(verified.verified===true && verified.domain===config.domain && verified.database===config.database,'preflight_failed');
   const before=await inspect(!payload.create);
   check(!payload.create || !before.active,'existing_deployment_use_mcp_update');
   check(before.branch===verified.branch,'production_branch_changed');
@@ -113,14 +130,16 @@ async function execute(config, account, stage, payload, ensure) {
   form.set('commit_message','NVA5-'+(payload.create?'new':'update')+'-'+payload.planId+'-'+before.hash);
   const result=await api(path+'/deployments','POST',form);
   check(result?.id && result.environment==='production','verify_deployment_in_dashboard');
-  return {id:result.id,domain:config.domain,submitted:true};
+  check(/^[0-9a-f-]{32,36}$/i.test(result.id),'invalid_deployment_id');
+  const progress=await waitForDeployment(result.id,payload.planId);
+  return {...verified,submitted:true,planId:payload.planId,...progress};
 }
 function input(account,config,stage,payload=null) {
   const args=[config,account,stage,payload].map(v=>JSON.stringify(v)).join(',');
   return {account_id:account,code:'async () => ('+execute.toString()+')('+args+','+ensureProject.toString()+')'};
 }
-export const status=(account,config,id)=>input(account,config,'status',id);
-export function plan(account,{upload_directory:dir,cloudflare},create) {
+export const status=(account,config,id,planId)=>input(account,config,'status',{id,planId});
+export function plan(account,{upload_directory:dir,cloudflare},create,single=false) {
   const folder=mkdtempSync(join(dirname(dir),'mcp-input-'));
   const manifest={}, files=[];
   for (const [name,contentType] of Object.entries({
@@ -135,11 +154,12 @@ export function plan(account,{upload_directory:dir,cloudflare},create) {
   const planId=randomBytes(16).toString('hex');
   const payload={manifest,files,create,planId,headers:readFileSync(join(dir,'_headers'),'utf8'),
     worker:gzipSync(readFileSync(join(dir,'_worker.js'))).toString('base64')};
-  const steps=[create?'create':'verify','deploy'].map((stage,i)=>{
-    const file=join(folder,(i+1)+'-'+stage+'.json');
-    const body=JSON.stringify(input(account,cloudflare,stage,i?payload:null));
-    writeFileSync(file,body,{flag:'wx',mode:0o600});
-    return {stage,tool:'execute',file,bytes:Buffer.byteLength(body)};
-  });
-  return {cloudflare,planId,upload_directory:dir,server:'https://mcp.cloudflare.com/mcp',steps};
+  const file=join(folder,'1-deploy.json');
+  const body=JSON.stringify(input(account,cloudflare,'deploy',payload));
+  writeFileSync(file,body,{flag:'wx',mode:0o600});
+  const maxCalls=create||single?1:2;
+  const steps=[{stage:'deploy',tool:'execute',file,bytes:Buffer.byteLength(body)}];
+  return {cloudflare,planId,account,create,maxCalls,upload_directory:dir,server:'https://mcp.cloudflare.com/mcp',steps,
+    next:maxCalls===2?'Only if pending, wait 8s then run mcp-status once for this ID and plan. Never resubmit.':
+      'One call allocated. If pending, save the ID and pause. Never resubmit.'};
 }

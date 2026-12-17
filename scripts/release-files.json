@@ -28,6 +28,7 @@
   "lib/mobile.js",
   "lib/navigation.js",
   "lib/schedule.js",
+  "lib/specs.js",
   "lib/store.js",
   "lib/tools.js",
   "lib/usage.js",

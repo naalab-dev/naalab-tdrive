@@ -16,7 +16,7 @@ import { Agent } from '../lib/agent.js';
 import { createDispatcher, runStdio } from '../lib/mcp.js';
 import { catalog } from '../lib/tools.js';
 import { check, failure, AgentError, limitValue } from '../lib/common.js';
-const help = `naalab-tdrive 0.6.13 — Node.js 24, no npm dependencies, one user per VM
+const help = `naalab-tdrive 0.6.15 — Node.js 24, no npm dependencies, one user per VM
 
 node bin/nva.js [--demo] [--data-dir PATH] COMMAND
 
@@ -29,7 +29,7 @@ location on|off --vehicle ID  Opt in per vehicle to GPS snapshots and Pages sync
 select --vehicle ID            Set the default vehicle for reads and sync
 snapshot [--vehicle ID] [--refresh]  Local state; --refresh reads live or Tesla cached data
 statistics sync --vehicle ID   Reconcile community preference with personal D1 only
-capacity status --vehicle ID   Read the original usable kWh from personal Pages
+capacity status --vehicle ID   Read usable kWh and effective specifications from personal Pages
 capacity init --vehicle ID --kwh NUMBER  Fill only if missing, no Tesla request
 summary --vehicle ID [--from YYYY-MM-DD --to YYYY-MM-DD]  D1 aggregates (KST)
 logs --vehicle ID [--limit N]  Saved snapshots (default 50, max 1000)

@@ -1,5 +1,9 @@
 # naalab-tdrive
 
+**Muse installation requires personal Cloudflare Pages and D1.** Do not offer a standalone install. If disconnected, guide the owner through OAuth and pause. Demo checks and ZIP preparation are preliminary. Phone pairing, history sync, dashboard and CSV, D1 summaries, spec editing and Radar participation require the personal site.
+
+**Cloudflare deployment limit** — Allocate one MCP `execute` to provisioning and one to publication after initial Secret setup. Regular updates use one call plus at most one read-only status call. Never request a third call automatically. The package limits tool calls. Host prompts, initial OAuth, manual Secret entry and Tesla authorization are separate. Reuse the connected account without repeated discovery.
+
 **[Git 주소로 시작하는 대화형 설치](MUSE_INSTALL_KO.md#git-주소로-시작하는-대화형-설치)** · **[Guided setup from a repository URL](MUSE_INSTALL_EN.md#guided-setup-from-a-repository-url)**
 
 뮤즈에 `https://github.com/naalab-dev/naalab-tdrive.git`만 전달해도 위 안내에 따라 설치 또는 업데이트 점검을 시작합니다. 뮤즈는 사용자의 언어로 한 단계씩 안내하고, 직접 승인할 때는 기다린 후 결과를 검증합니다. 기존 정상 인증은 유지합니다.
@@ -31,10 +35,10 @@ For a previous ZIP installation, first set NVA_MUSE_DATA_ROOT to the original pr
 
 | Task | From the checkout or managed current directory |
 |---|---|
-| Install or upgrade VM only | `sh install.sh --local` |
+| Resume after Cloudflare connection | `sh install.sh --account "$ACCOUNT_ID"` |
 | Check installed and available versions | `sh update.sh --check` |
 | Upgrade using saved settings | `sh update.sh` |
-| Activate after mcp-status returns settings_verified=true and receipt (set RECEIPT) | `sh install.sh --finish --receipt "$RECEIPT"` |
+| Activate after verified inline or resumed status returns ready=true, settings_verified=true and receipt (set RECEIPT) | `sh install.sh --finish --receipt "$RECEIPT"` |
 | Republish after changing secrets | `sh update.sh --deploy` |
 | Return to the previous managed build | `sh update.sh --rollback` |
 
@@ -67,8 +71,8 @@ The optional local stdio server uses [examples/mcp.json](examples/mcp.json). Nev
 Commit the source tree including .github/workflows/release.yml and scripts/release-files.json. Keep secrets and generated data outside the tree. Update package.json, package-lock.json and versioned documentation together. Update the file manifest whenever a release file is added or removed. Push a matching tag after the branch is published.
 
 ```sh
-git tag -a v0.6.13 -m "naalab-tdrive 0.6.13"
-git push origin v0.6.13
+git tag -a v0.6.15 -m "naalab-tdrive 0.6.15"
+git push origin v0.6.15
 ```
 
 [GitHub Actions](.github/workflows/release.yml) tests the checkout and extracted archive, then publishes a GitHub Release with a ZIP and SHA-256 checksum. The repository must allow Actions and release writes. Build a local archive from a clean committed checkout with `node scripts/release.mjs`. Verify it in dist with `sha256sum -c *.sha256` or `shasum -a 256 -c *.sha256`.
@@ -84,6 +88,14 @@ Personalize the display name, theme, dashboard ordering, optional charts and log
 The dashboard leads with battery level and mileage, then monthly health, recent readings and API credit. Light and dark mode follow the device. The original 0.6.4 starter combination of layout, accent, width and light theme adopts the new defaults. Other personalized layouts and explicit themes remain intact. Use theme auto to follow the device on a customized installation.
 
 Sign in, select the vehicle and apply the selection before downloading CSV. The table shows three recent readings with up to 24 available when expanded. Download CSV includes all retained D1 samples for the displayed vehicle, oldest first, in UTF-8 with BOM. Columns include KST timestamp, battery percentage, charging state, odometer, charge added, latitude and longitude. Missing data stays blank. Keep location exports private. No Tesla refresh is needed.
+
+## Vehicle specifications and sync
+
+1. Update both VM and personal Pages to 0.6.15. The existing personal D1 creates `vehicle_specs` automatically. Preserve credentials, records, capacity and consent. If the specs acknowledgment is missing, check the Pages version and keep the queue.
+2. The next authorized online read includes `vehicle_config` in the existing `vehicle_data` request. No extra Tesla call or wake. Read available model, trim, color and wheels. Decode year, factory and fallback model locally from the VIN. Use a single year field for model or production year. Missing fields and offline reads preserve prior values. Changed specifications alone trigger a queued record.
+3. Open **Vehicle specifications** for the selected vehicle. Owner edits override detected values until cleared and saved. Enter two-letter codes for the original sales market and operating country separately. Never infer either from factory or location. History retention does not expire settings or original capacity.
+4. After verification or on the next user conversation following the first sync, read `specs` with `live capacity status --vehicle ID`. For empty capacity use the year, model, trim and sales market from `capacity_lookup` below. If null, resolve missing details only. Prefer D1 edits over VM-only `detected_specs`. Never overwrite a saved baseline.
+5. Radar prefills model, year and operating country only. The owner must review and separately opt in. Existing participants must withdraw, complete removal and rejoin to change previously registered values. Never share VIN, trim, color, wheels, plant, sales market or capacity with Radar.
 
 ## Original battery capacity
 
@@ -101,7 +113,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Optional Radar sharing and comparison
 
-1. Verify both the VM and personal Pages update to 0.6.13. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+1. Verify both the VM and personal Pages update to 0.6.15. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
 2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
 3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
 4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.

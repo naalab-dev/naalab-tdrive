@@ -271,3 +271,31 @@ test('cached FSD respects vehicle block time and clears on newer missing version
   assert.equal((await read()).state.fsd_version,null);
   assert.equal((await read()).queued,false);
 });
+
+test('specs share the live read, survive partial and cached updates, and queue only changes',async t=>{
+  const car={id:'spec-car',vin:'LRWYGDEE0SC000001',connectivity:'online'};
+  let calls=0,config={car_type:'modely',trim_badging:'Long Range',exterior_color:'PearlWhite',
+    wheel_type:'Gemini19',vin:car.vin,internal:'do not store'};
+  const f=fixture(t,{fleet:new Fleet({auth:{accessToken:async()=>'test',config:()=>({audience:'https://example.invalid'})},
+    fetchImpl:async url=>{
+      calls++;
+      if(url.endsWith('vehicle_data_cached'))return Response.json({response:{charge_state:{timestamp:1000090,battery_level:61}}});
+      assert.match(new URL(url).searchParams.get('endpoints'),/;vehicle_config/);
+      return Response.json({response:{charge_state:{battery_level:60},vehicle_config:config}});
+    }})});
+  f.store.putVehicle(car);
+  const read=()=>f.agent.snapshot({vehicle_id:car.id,refresh:true});
+  const first=await read();
+  assert.equal(calls,1);
+  assert.deepEqual(first.detected_specs,{model:'Model Y',year:'2025',plant:'Shanghai',trim:'Long Range',color:'PearlWhite',wheels:'Gemini19'});
+  assert.doesNotMatch(JSON.stringify(first),/LRW|do not store/);
+  assert.equal((await read()).queued,false);
+  config={trim_badging:'Performance',wheel_type:'<script>'};
+  f.advance(100);
+  const changed=await read();
+  assert.equal(changed.queued,true);
+  assert.deepEqual(changed.detected_specs,{...first.detected_specs,trim:'Performance'});
+  f.store.putVehicle({...f.store.vehicle(car.id),connectivity:'asleep'});
+  assert.deepEqual((await read()).detected_specs,changed.detected_specs);
+  assert.equal(calls,4);
+});

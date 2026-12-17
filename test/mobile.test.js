@@ -182,6 +182,9 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   const csvText=new TextDecoder().decode(csvBytes);
   assert.match(csvText,/^기록 시각 \(KST\),배터리 잔량/);
   assert.match(csvText,/\r\n\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,72,[^,]*,161,,,,미확인\r\n$/);
+  const detected={model:'Model Y',year:'2024',trim:'Long Range',color:'PearlWhite',wheels:'Gemini19',plant:'Shanghai'};
+  const updateDetected=values=>store.putVehicle({...store.vehicle('second'),specs:{at:Date.now(),values}});
+  updateDetected({...detected,vin:'private-vin'});
   store.setMeta('location:second',1);
   for (const [battery_level,charge_energy_added] of [[20,1],[60,29]]) {
     store.appendLog('second',{battery_level,charge_energy_added,fsd_version:'14.2.3',firmware:'2026.44.3',latitude:37.5,longitude:127,charging_state:'Charging',odometer:123});
@@ -192,6 +195,22 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   assert.match(multi,/본사 모델 Y/);
   const pick=id=>dashboard('html',store.vehicleCode(id));
   assert.match(await (await pick('second')).text(),/출고 시 사용 가능 용량을 등록/);
+  const saveSpecs=(fields,cookie=session)=>fetch(site+'/dashboard',{method:'POST',headers:{origin:site,cookie},
+    body:new URLSearchParams({car:store.vehicleCode('second'),specs:'save',...fields})});
+  const readSpecs=async()=>(await originalCapacity(store,'second',signingKey)).specs;
+  assert.deepEqual(await readSpecs(),detected);
+  assert.equal((await originalCapacity(store,'second',signingKey)).capacity_lookup,null);
+  assert.match(await (await pick('second')).text(),/차량 사양 · Model Y · 2024 · Long Range/);
+  assert.equal((await saveSpecs({trim:'<script>'})).status,400);
+  assert.equal((await saveSpecs({country:'123'})).status,400);
+  assert.equal((await saveSpecs({year:'2025'},'')).status,403);
+  assert.equal((await saveSpecs({format:'csv'})).status,400);
+  const corrections={year:'2025',market:'KR',country:'KR'};
+  assert.equal((await saveSpecs({...corrections,country:'kr'})).status,200);
+  assert.deepEqual(await readSpecs(),{...detected,...corrections});
+  assert.deepEqual((await originalCapacity(store,'second',signingKey)).capacity_lookup,
+    {year:'2025',model:'Model Y',market:'KR',trim:'Long Range'});
+  assert.deepEqual((await originalCapacity(store,'private-vehicle',signingKey)).specs,{});
   const choice=(statistics,id='second',extra={},cookie=session,origin=site)=>fetch(site+'/dashboard',{
     method:'POST',headers:{origin,cookie},body:new URLSearchParams({car:store.vehicleCode(id),statistics,...extra})});
   const reconcile=(id='second')=>syncStatistics(store,id,signingKey);
@@ -227,6 +246,10 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   assert.notEqual(backup('private-vehicle'),firstID);
   const radar=(radar,fields={})=>fetch(site+'/dashboard',{method:'POST',headers:{origin:site,cookie:session},
     body:new URLSearchParams({car:store.vehicleCode('second'),radar,...fields})});
+  const prefilled=await (await pick('second')).text();
+  assert.match(prefilled,/<option selected>Model Y/);
+  assert.match(prefilled,/name="year" value="2025" min=/);
+  assert.match(prefilled,/name="country" value="KR" placeholder=/);
   const profileData={country:'KR',model:'Model Y',year:'2025'};
   assert.equal((await radar('enable',profileData)).status,400);
   await radar('compare');
@@ -235,6 +258,10 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   assert.deepEqual(radarPosts[0],{...profileData,action:'publish',id:firstID,at:radarPosts[0].at,firmware:'2026.44.3',fsd:'14.2.3'});
   assert.equal((await reconcile()).external_sharing,true);
   assert.match(await (await radar('compare')).text(),/64%/);
+  const mismatch=await (await saveSpecs({...corrections,year:'2024'})).text();
+  assert.match(mismatch,/저장한 사양과 Radar 정보가 다릅니다/);
+  await saveSpecs(corrections);
+  assert.equal(radarPosts.length,2);
   failRemove=true;
   await choice('off');
   assert.equal(backup(),null);
@@ -311,6 +338,7 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   await assert.rejects(report('second','2025-02-29','2025-03-01'),/invalid_report_date/);
   await assert.rejects(report('second','2024-01-01','2025-12-31'),/invalid_report_range/);
   assert.equal((await report('second','2001-01-01','2001-01-01')).samples,0);
+  updateDetected({...detected,trim:'Performance'});
   // Simulate a lost response after D1 committed. Retrying must not duplicate.
   const normalFetch=globalThis.fetch;
   store.appendLog('second',{battery_level:88,latitude:37,longitude:127});
@@ -323,6 +351,11 @@ test('personal Pages worker: signed pairing, state, single claim, Fleet refresh 
   globalThis.fetch=normalFetch;
   await uploadHistory(store,'second',signingKey);
   assert.equal(store.logs('second',10).length,0);
+  assert.deepEqual(await readSpecs(),{...detected,trim:'Performance',...corrections});
+  assert.equal((await capacity()).original_usable_kwh,80);
+  assert.equal((await capacity()).capacity_lookup,null);
+  await saveSpecs({year:''});
+  assert.equal((await readSpecs()).year,'2024');
   assert.ok(backup());
   assert.notEqual(backup(),firstID);
   assert.equal(store.getSecret(statKey),backup());

@@ -1,5 +1,9 @@
 // Translate application templates before deployment, never user data or live HTML.
 const phrases = {
+  '차량 사양':'Vehicle specifications','트림':'Trim','외장 색상':'Exterior color','휠 종류':'Wheel type','생산 공장':'Factory',
+  '판매 지역 코드':'Sales market code','운행 국가 코드':'Operating country code','사양 저장':'Save specifications','저장한 사양과 Radar 정보가 다릅니다. 변경하려면 참여를 철회한 뒤 다시 참여하세요.':'Saved specifications differ from Radar. Withdraw and rejoin to change your Radar details.',
+  '빈칸은 자동값을 사용합니다. 국가 코드는 두 글자로 입력하세요.':'Leave fields blank to use detected values. Use two-letter country codes.',
+  '기존 출고 용량과 Radar 등록 정보는 자동으로 바뀌지 않습니다.':'Saved original capacity and Radar registration stay unchanged until you update them.',
   'Radar 삭제 대기 · 전송 중지':'Radar deletion pending · sharing stopped','삭제 재시도':'Retry deletion','Radar 외부 통계 참여':'Share statistics with Radar',
   'NAALab Radar (naalab-radar.pages.dev)에 랜덤 ID, 모델, 연식, 국가, 펌웨어와 FSD 버전을 지금부터 최신 기록 동기화 시 전송합니다. 참여는 선택입니다. 집계와 차량 비교에 사용하며, 90일간 수신이 없으면 다음 통계 조회 시 삭제합니다. 철회 시 원격 삭제를 요청합니다.':'Optional sharing sends your random ID, model, year, country, firmware and FSD version to NAALab Radar (naalab-radar.pages.dev) now and at history sync for statistics and comparisons. Inactive reports are deleted on the next stats read after 90 days. Withdrawal requests remote deletion.',
   '모델':'Model','연식':'Model year','국가 코드':'Country code','이 차량의 외부 통계 전송에 별도로 동의합니다.':'I consent to external sharing for this vehicle.','Radar 전송 시작':'Start Radar sharing',

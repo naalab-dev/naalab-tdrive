@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {releaseFiles,compareVersions} from '../scripts/release.mjs';
 
 const src=fileURLToPath(new URL('../',import.meta.url));
-function fixture(t) {
+function fixture(t,mockPages=true) {
   const base=mkdtempSync(join(realpathSync(tmpdir()),'nva-git-'));
   t.after(()=>rmSync(base,{recursive:true,force:true}));
   const repo=join(base,'repo'),root=join(base,'owner'),data=join(root,'data');
@@ -23,7 +23,7 @@ function fixture(t) {
 
   // Only the isolated fixture serves the candidate's public key and login page.
   const pagesFile=join(repo,'scripts/pages.mjs');
-  writeFileSync(pagesFile,readFileSync(pagesFile,'utf8')+`
+  if(mockPages) writeFileSync(pagesFile,readFileSync(pagesFile,'utf8')+`
 async function fetch(url) {
   const headers={'X-NAALab-Release':version,'X-NAALab-Custom':custom(root).revision};
   if(url.endsWith('/dashboard'))return new Response('<form action="/login"><input type="password"></form>',{headers});
@@ -161,4 +161,64 @@ test('a fresh Git clone discovers its origin, falls back to HEAD and refuses a d
   assert.equal(status.tag,null);
   assert.equal(status.commit,git('rev-parse','HEAD').toString().trim());
   assert.equal(run(['install.sh',checkout],1,checkout).error,'repository_mismatch');
+});
+
+test('finish a pending update through a CONNECT proxy without weakening HTTPS or redeploying',async t=>{
+  const {createServer}=await import('node:http');
+  const {createServer:secureServer}=await import('node:https');
+  const {execFile}=await import('node:child_process');
+  const {promisify}=await import('node:util');
+  const {repo,data,root,env,run,publish}=fixture(t,false);
+  const launcher=join(repo,'scripts/muse-cli.sh');
+  // Simulate a staged 0.6.15 launcher with no proxy opt-in of its own.
+  const currentLauncher=readFileSync(launcher,'utf8');
+  writeFileSync(launcher,currentLauncher.replace('export NODE_USE_ENV_PROXY=1',':'));
+  publish('0.6.15');
+  const old=run([launcher,'pages','mobile'],0,repo,{NVA_MUSE_DATA_ROOT:data});
+  const staged=run(['install.sh',repo,'--account','a'.repeat(32)],0,repo,{NVA_MUSE_DATA_ROOT:data});
+  const {domain}=old.cloudflare;
+  const key=join(root,'fixture.key'),cert=join(root,'fixture.pem');
+  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN='+domain,
+    '-addext','subjectAltName=DNS:'+domain,'-keyout',key,'-out',cert],{stdio:'ignore'});
+  const resource='/.well-known/appspecific/com.tesla.3p.public-key.pem';
+  const pem=readFileSync(join(old.upload_directory,resource));
+  const paths=[];
+  const origin=secureServer({key:readFileSync(key),cert:readFileSync(cert)},(req,res)=>{
+    paths.push(req.url);
+    res.setHeader('X-NAALab-Release','0.6.15');
+    res.end(req.url===resource?pem:'<form action="/login"><input type="password"></form>');
+  });
+  const proxy=createServer();
+  const tunnels=[];
+  proxy.on('connect',(req,socket)=>{
+    tunnels.push(req.url);
+    if(req.url!==domain+':443')return socket.destroy();
+    socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+    origin.emit('connection',socket);
+  });
+  await new Promise((resolve,reject)=>proxy.once('error',reject).listen(0,'127.0.0.1',resolve));
+  t.after(()=>proxy.close());
+  const url='http://fixture:private-proxy-value@127.0.0.1:'+proxy.address().port;
+  const call=(args,extra)=>promisify(execFile)('sh',args,{cwd:repo,env:{...env,...extra},timeout:18000});
+  const finish=['install.sh','--finish','--receipt',staged.plan.planId+'.'+'b'.repeat(32)];
+  await assert.rejects(call(finish,{HTTPS_PROXY:url}),e=>{
+    assert.doesNotMatch(e.stderr+e.stdout,/private-proxy-value/);
+    assert.match(e.stderr,/pages_tls_failed|production_check_failed/);
+    return true;
+  });
+  assert.ok(tunnels.length);
+  assert.ok(existsSync(join(root,'pending.json')));
+  assert.ok(!existsSync(join(root,'current')));
+  const extra={https_proxy:url,no_proxy:'localhost',NODE_EXTRA_CA_CERTS:cert};
+  const done=JSON.parse((await call(finish,extra)).stdout);
+  assert.equal(done.state,'deployed');
+  assert.equal(done.login_verified,true);
+  assert.equal(done.version,'0.6.15');
+  assert.deepEqual(paths,[resource,'/dashboard']);
+  assert.ok(!existsSync(join(root,'pending.json')));
+  writeFileSync(launcher,currentLauncher);
+  const direct=await call([launcher,'pages','check-update',domain],{NVA_MUSE_DATA_ROOT:data,HTTPS_PROXY:url,NODE_EXTRA_CA_CERTS:cert});
+  assert.equal(JSON.parse(direct.stdout).login_verified,true);
+  assert.deepEqual(paths,[resource,'/dashboard',resource,'/dashboard']);
+  assert.ok(tunnels.every(v=>v===domain+':443'));
 });

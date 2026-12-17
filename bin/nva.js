@@ -16,7 +16,7 @@ import { Agent } from '../lib/agent.js';
 import { createDispatcher, runStdio } from '../lib/mcp.js';
 import { catalog } from '../lib/tools.js';
 import { check, failure, AgentError, limitValue } from '../lib/common.js';
-const help = `naalab-tdrive 0.6.15 — Node.js 24, no npm dependencies, one user per VM
+const help = `naalab-tdrive 0.6.16 — Node.js 24, no npm dependencies, one user per VM
 
 node bin/nva.js [--demo] [--data-dir PATH] COMMAND
 

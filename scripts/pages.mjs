@@ -81,7 +81,16 @@ function prepare(mobile, update = false) {
 }
 
 async function request(url, options = {}) {
-  const res = await fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(15000) });
+  let res;
+  try {
+    res = await fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(15000) });
+  } catch (error) {
+    const code=error.cause?.code || '';
+    if(error.name==='TimeoutError' || code==='UND_ERR_CONNECT_TIMEOUT')throw new AgentError('pages_request_timeout');
+    if(/CERT|TLS|SELF_SIGNED|UNABLE_TO_VERIFY/.test(code))throw new AgentError('pages_tls_failed');
+    if(/proxy/i.test(error.cause?.message || ''))throw new AgentError('pages_proxy_failed');
+    throw new AgentError('pages_network_failed');
+  }
   requireValue(res.ok, new URL(url).hostname + ' HTTP ' + res.status);
   return res;
 }
@@ -130,7 +139,7 @@ async function run() {
     if (!extra.includes('--run')) return prepared;
     const {runPlan}=await import('./mcp-run.mjs');
     const result=await runPlan(domain,prepared);
-    if (!create && result.ready) {
+    if (!create && result.ready && !process.env.NVA_MANAGED_PREPARATION) {
       await verifyLogin(prepared.cloudflare.domain);
       result.login_verified=true;
     }

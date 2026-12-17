@@ -1,6 +1,6 @@
 {
   "name": "naalab-tdrive",
-  "version": "0.6.15",
+  "version": "0.6.16",
   "repository": { "type": "git", "url": "git+https://github.com/naalab-dev/naalab-tdrive.git" },
   "description": "naalab-tdrive single-user CLI and local MCP tools for Tesla Fleet API in an AI virtual computer",
   "license": "SEE LICENSE IN LICENSE.md",

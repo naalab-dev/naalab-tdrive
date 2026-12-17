@@ -1,4 +1,4 @@
-# naalab-tdrive 0.6.15 · Muse VM installation
+# naalab-tdrive 0.6.16 · Muse VM installation
 
 **Muse installation requires personal Cloudflare Pages and D1.** Do not offer a standalone install. If disconnected, guide the owner through OAuth and pause. Demo checks and ZIP preparation are preliminary. Phone pairing, history sync, dashboard and CSV, D1 summaries, spec editing and Radar participation require the personal site.
 
@@ -36,6 +36,20 @@ For updates use the latest root `install.sh` or the ZIP's `pages mcp-update`. Do
 ### Verify existing Tesla partner registration
 
 Since 0.5.6, Pages and CLI partner token requests explicitly include `scope=openid vehicle_device_data`. Owner OAuth permissions are unchanged. Do not register a previously registered partner again. For unfinished owner pairing, verify deployment and use a new phone link to verify the registered key before Tesla login. On another 403 stop and note only the time, step and txid. Do not assume missing scope caused the denial or automatically request more permissions.
+
+### Muse proxy and final verification recovery
+
+- Use Node.js 24.5 or newer within 24.x on proxy hosts. Start from the root installer in a fresh checkout. An older current/update.sh may discard proxy settings before launching the verifier.
+- Public key, version and login checks use the host's HTTPS_PROXY, HTTP_PROXY, NO_PROXY and lowercase equivalents. Host-provided NODE_EXTRA_CA_CERTS and NODE_USE_SYSTEM_CA are preserved. Never print settings, ask for credentials in chat or disable TLS validation.
+- For a pending update such as 0.6.15 where only final verification failed, keep the original installation root and data path. Run `node bin/nva.js doctor` from a fresh checkout of the same repository at 0.6.16 or later. Use only the receipt returned for that same plan and deployment with ready=true and settings_verified=true. If missing, verify only that deployment's status. Never fabricate receipts, cancel or resubmit.
+
+```sh
+sh install.sh --finish --receipt "$RECEIPT"
+```
+
+- This finishes only the staged version. No extra MCP call is needed with a verified receipt. Afterwards run a separate upgrade from the fresh checkout if needed. For manual ZIP checks, use pages check-update only with a launcher matching the deployed version.
+- Check host CA trust on pages_tls_failed, proxy access on pages_proxy_failed and connectivity on pages_network_failed or pages_request_timeout. Older verifiers may report only production_check_failed. Keep the pending state and existing active version on failure.
+
 
 ## VM vault setup
 
@@ -227,7 +241,7 @@ Pages follows the browser preference for Korean or English and falls back to Eng
 
 ### Personal D1 summaries
 
-1. Complete Tesla pairing or update both the VM and existing Pages deployment to 0.6.15. Summaries are available for all connected vehicles without a per-vehicle setup step. Earlier per-vehicle permissions no longer apply. Dashboard access and CSV exports still require login.
+1. Complete Tesla pairing or update both the VM and existing Pages deployment to 0.6.16. Summaries are available for all connected vehicles without a per-vehicle setup step. Earlier per-vehicle permissions no longer apply. Dashboard access and CSV exports still require login.
 2. Ask Muse to summarize this month for a named vehicle. Resolve the vehicle from cache and run `sh "$NVA_CLI" live summary --vehicle VEHICLE_ID`. Optionally add `--from 2026-01-01 --to 2026-01-31`. Dates are inclusive in Korea time, up to 366 days. The default range is month to date.
 3. Report sample count, first and last observation times, odometer difference, first, last, minimum and maximum battery levels and charging observations. Do not infer the number of charging sessions from observations. Missing values mean insufficient data. This request returns no locations, VINs or raw records and makes no Tesla API calls.
 
@@ -241,7 +255,7 @@ On the dashboard choose History retention and select 1년 (one year), 5년 (five
 
 ### Vehicle specifications and sync
 
-1. Update both VM and personal Pages to 0.6.15. The existing personal D1 creates `vehicle_specs` automatically. Preserve credentials, records, capacity and consent. If the specs acknowledgment is missing, check the Pages version and keep the queue.
+1. Update both VM and personal Pages to 0.6.16. The existing personal D1 creates `vehicle_specs` automatically. Preserve credentials, records, capacity and consent. If the specs acknowledgment is missing, check the Pages version and keep the queue.
 2. The next authorized online read includes `vehicle_config` in the existing `vehicle_data` request. No extra Tesla call or wake. Read available model, trim, color and wheels. Decode year, factory and fallback model locally from the VIN. Use a single year field for model or production year. Missing fields and offline reads preserve prior values. Changed specifications alone trigger a queued record.
 3. Open **Vehicle specifications** for the selected vehicle. Owner edits override detected values until cleared and saved. Enter two-letter codes for the original sales market and operating country separately. Never infer either from factory or location. History retention does not expire settings or original capacity.
 4. After verification or on the next user conversation following the first sync, read `specs` with `live capacity status --vehicle ID`. For empty capacity use the year, model, trim and sales market from `capacity_lookup` below. If null, resolve missing details only. Prefer D1 edits over VM-only `detected_specs`. Never overwrite a saved baseline.
@@ -354,7 +368,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Optional Radar sharing and comparison
 
-1. Verify both the VM and personal Pages update to 0.6.15. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+1. Verify both the VM and personal Pages update to 0.6.16. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
 2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
 3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
 4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.

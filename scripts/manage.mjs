@@ -21,7 +21,17 @@ const minimal={PATH:env.PATH,HOME:env.HOME,LANG:'C',GIT_TERMINAL_PROMPT:'0',GIT_
 function run(cwd,cmd,args,extra={},reason='command_failed') {
   try {return execFileSync(cmd,args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe'],
     env:{...minimal,...extra},timeout:180000,maxBuffer:4*1024*1024}).trim();}
-  catch {throw new AgentError(reason);}
+  catch (error) {
+    // Never pass through raw stderr, URLs, proxy credentials or response bodies.
+    if(reason==='production_check_failed'){
+      try {
+        const code=JSON.parse(error.stderr).error;
+        if(['pages_network_failed','pages_tls_failed','pages_request_timeout','pages_proxy_failed'].includes(code))
+          reason=code;
+      } catch {}
+    }
+    throw new AgentError(reason);
+  }
 }
 const git=(cwd,...args)=>run(cwd,'git',['-c','core.hooksPath=/dev/null',...args],{},'git_fetch_failed');
 function privateDir(dir) {
@@ -116,7 +126,18 @@ function activate(info,old,temp) {
 }
 function pages(path,config,args,reason) {
   const extra={NVA_MUSE_DATA_ROOT:config.data,NVA_MANAGED_PREPARATION:'1'};
-  if (env.NVA_CF_MCP_EXECUTE) extra.NVA_CF_MCP_EXECUTE=env.NVA_CF_MCP_EXECUTE;
+  if (env.NVA_CF_MCP_EXECUTE && args.includes('--run')) extra.NVA_CF_MCP_EXECUTE=env.NVA_CF_MCP_EXECUTE;
+  // Also applies to --finish on a pending release whose launcher predates proxy support.
+  if (['check-release','check-update'].includes(args[0]) || args.includes('--run')) {
+    for (const key of ['HTTP_PROXY','HTTPS_PROXY','NO_PROXY','http_proxy','https_proxy','no_proxy',
+      'NODE_EXTRA_CA_CERTS','NODE_USE_SYSTEM_CA']) {
+      if (env[key]) extra[key]=env[key];
+    }
+    if(extra.HTTPS_PROXY || extra.https_proxy || extra.HTTP_PROXY || extra.http_proxy){
+      check(process.allowedNodeEnvironmentFlags.has('--use-env-proxy'),'proxy_requires_node_24_5_or_newer');
+      extra.NODE_USE_ENV_PROXY='1';
+    }
+  }
   return JSON.parse(run(path,'sh',['scripts/muse-cli.sh','pages',...args],extra,reason));
 }
 function install(temp) {

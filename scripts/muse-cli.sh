@@ -41,7 +41,16 @@ case "$profile" in
   vault) exec node "$package_dir/bin/nva.js" vault "$@" ;;
   pages)
     if [ "${NVA_VAULT_KEY+x}" = x ]; then export NVA_INJECTED_VAULT_PRESENT=1; fi
-    unset NVA_VAULT_KEY; exec node "$package_dir/scripts/pages.mjs" "$@" ;;
+    unset NVA_VAULT_KEY
+    case "${1:-}" in
+      check-site|check-release|check-update|mcp-new|mcp-update)
+        if [ -n "${HTTPS_PROXY:-}${https_proxy:-}${HTTP_PROXY:-}${http_proxy:-}" ]; then
+          node -e 'if (!process.allowedNodeEnvironmentFlags.has("--use-env-proxy")) process.exit(1)' ||
+            { echo 'Proxy checks require Node.js 24.5 or later in the 24.x line.' >&2; exit 1; }
+          export NODE_USE_ENV_PROXY=1
+        fi ;;
+    esac
+    exec node "$package_dir/scripts/pages.mjs" "$@" ;;
   demo) unset NVA_VAULT_KEY; exec node "$package_dir/bin/nva.js" --demo --data-dir "$NVA_MUSE_DATA_ROOT/demo" "$@" ;;
   live) exec node "$package_dir/bin/nva.js" --data-dir "$NVA_MUSE_DATA_ROOT/live" "$@" ;;
 esac

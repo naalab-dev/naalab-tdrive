@@ -56,7 +56,7 @@ Fresh installs automatically derive the vault key from the VM signing key by def
 - Only successfully collected readings enter the upload queue. The VM clears acknowledged logs and retains a location-free last status. D1 retention is one year, five years or unlimited. Location is opt-in per vehicle.
 - Signed summaries report distance and battery observations without returning GPS or raw history. Protect the VM and its backups. The dashboard supports passwords, optional passkeys and rate limits.
 - Usage estimates are specific to this VM. Alerts depend on the host messaging integration. Paid use requires explicit monthly approval. See [Tesla billing](https://developer.tesla.com/docs/fleet-api/billing-and-limits).
-- Control is disabled by default. Use the [Muse guide](MUSE_INSTALL_EN.md) for per-vehicle authorization, signed versus legacy commands, ordered navigation drafts and host approval. Use Radar for Google place IDs with permission. Send coordinates only on explicit request. GPS sends one command per stop. Resolve ambiguous matches before sending. Vehicle control is immediate only. Version 0.6.3 retires legacy control plans on database open. Collection and sync schedules remain independent. Never retry an uncertain command.
+- Control is disabled by default. Use the [Muse guide](MUSE_INSTALL_EN.md) for per-vehicle authorization, signed versus legacy commands, ordered navigation drafts and host approval. Use Radar for Google place IDs with permission. Send multiple stops in one ordered waypoint command. Coordinates are single-stop only on explicit request. Resolve ambiguous matches before sending. Vehicle control is immediate only. Version 0.6.3 retires legacy control plans on database open. Collection and sync schedules remain independent. Never retry an uncertain command.
 
 ## Demo and development
 
@@ -73,8 +73,8 @@ The optional local stdio server uses [examples/mcp.json](examples/mcp.json). Nev
 Commit the source tree including .github/workflows/release.yml and scripts/release-files.json. Keep secrets and generated data outside the tree. Update package.json, package-lock.json and versioned documentation together. Update the file manifest whenever a release file is added or removed. Push a matching tag after the branch is published.
 
 ```sh
-git tag -a v0.6.16 -m "naalab-tdrive 0.6.16"
-git push origin v0.6.16
+git tag -a v0.6.17 -m "naalab-tdrive 0.6.17"
+git push origin v0.6.17
 ```
 
 [GitHub Actions](.github/workflows/release.yml) tests the checkout and extracted archive, then publishes a GitHub Release with a ZIP and SHA-256 checksum. The repository must allow Actions and release writes. Build a local archive from a clean committed checkout with `node scripts/release.mjs`. Verify it in dist with `sha256sum -c *.sha256` or `shasum -a 256 -c *.sha256`.
@@ -93,7 +93,7 @@ Sign in, select the vehicle and apply the selection before downloading CSV. The 
 
 ## Vehicle specifications and sync
 
-1. Update both VM and personal Pages to 0.6.16. The existing personal D1 creates `vehicle_specs` automatically. Preserve credentials, records, capacity and consent. If the specs acknowledgment is missing, check the Pages version and keep the queue.
+1. Update both VM and personal Pages to 0.6.17. The existing personal D1 creates `vehicle_specs` automatically. Preserve credentials, records, capacity and consent. If the specs acknowledgment is missing, check the Pages version and keep the queue.
 2. The next authorized online read includes `vehicle_config` in the existing `vehicle_data` request. No extra Tesla call or wake. Read available model, trim, color and wheels. Decode year, factory and fallback model locally from the VIN. Use a single year field for model or production year. Missing fields and offline reads preserve prior values. Changed specifications alone trigger a queued record.
 3. Open **Vehicle specifications** for the selected vehicle. Owner edits override detected values until cleared and saved. Enter two-letter codes for the original sales market and operating country separately. Never infer either from factory or location. History retention does not expire settings or original capacity.
 4. After verification or on the next user conversation following the first sync, read `specs` with `live capacity status --vehicle ID`. For empty capacity use the year, model, trim and sales market from `capacity_lookup` below. If null, resolve missing details only. Prefer D1 edits over VM-only `detected_specs`. Never overwrite a saved baseline.
@@ -115,7 +115,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Optional Radar sharing and comparison
 
-1. Verify both the VM and personal Pages update to 0.6.16. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+1. Verify both the VM and personal Pages update to 0.6.17. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
 2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
 3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
 4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.
@@ -128,4 +128,4 @@ Use `command run --vehicle ID --command NAME --key KEY` only for the owner's cur
 
 - **Separate confirmation** applies to door unlock (`door_unlock`), rear trunk open (`trunk_open`), front trunk open (`frunk_open`) and window vent (`window_vent`). Vent opens the windows slightly. Clarify ambiguous HVAC requests. For pending requests with `requires_confirmation: true`, show the vehicle, VIN suffix, exact action and five-minute expiry. Wait for separate approval before `command execute REQUEST_ID --confirm CONFIRMATION --user-confirmed`.
 - **Direct** commands are lock, climate start/stop, temperature, charging start/stop, charge limit and navigation. Use `command request` for previews only. When MCP execution is explicitly enabled use `run_command`. Never resend or retry uncertain results.
-- For a destination and every waypoint, first obtain trip-specific consent to share each search phrase and optional stop coordinates with Radar and Google. This is separate from statistics. Use `route radar --destination "Verified place and address" --share-query` for each Google place ID. Stop on uncertainty or failure. Never automatically switch to GPS or paid search. GPS sends each point separately and may apply partially. Clarify ambiguous intent before sending. Acceptance proves neither guidance nor waypoint insertion. Editing a draft does not edit the active in-car route.
+- For two or more stops, collect the entire trip in order with `route plan` or across messages with `route add`. With trip-specific consent to share search terms and optional stop pins with Radar and Google, use `route radar-all --share-query` (single stop only: `route radar`). This consent is separate from statistics. Resolve every Google place ID before sending one complete `route run`. Never split the trip into individual sends. Stop on ambiguity or failure. GPS is single-stop only by explicit request. No automatic paid search, retry or fallback. Acceptance does not verify guidance or edit an active route.

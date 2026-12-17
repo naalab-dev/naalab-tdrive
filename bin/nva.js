@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {draft,places,radarPlaces} from '../lib/navigation.js';
+import {draft,places,radarPlaces,resolveRoute} from '../lib/navigation.js';
 import { liveVaultKey, vaultStatus } from '../lib/vault.js';
 import { changeBudget, notifyBudget } from '../lib/budget.js';
 import { budgetStatus } from '../lib/usage.js';
@@ -16,7 +16,7 @@ import { Agent } from '../lib/agent.js';
 import { createDispatcher, runStdio } from '../lib/mcp.js';
 import { catalog } from '../lib/tools.js';
 import { check, failure, AgentError, limitValue } from '../lib/common.js';
-const help = `naalab-tdrive 0.6.16 — Node.js 24, no npm dependencies, one user per VM
+const help = `naalab-tdrive 0.6.17 — Node.js 24, no npm dependencies, one user per VM
 
 node bin/nva.js [--demo] [--data-dir PATH] COMMAND
 
@@ -48,6 +48,8 @@ auth start                     Generate Tesla authorization URL
 auth complete                  Read full callback URL from secret stdin
 auth status                    Token presence/expiration only
 auth logout                    Delete local tokens and cancel pending requests
+route plan --vehicle ID --destination VIA --destination END  Start an ordered 2-20 stop draft
+route radar-all --vehicle ID --share-query  Resolve draft IDs without sending to Tesla
 route add --vehicle ID --destination TEXT [--place-id ID | --lat LAT --lon LON] [--index N]
 route show|clear|remove|resolve --vehicle ID [--index N] [--place-id ID | --lat LAT --lon LON]
 route radar --destination TEXT [--lat LAT --lon LON] --share-query  Look up one Google ID via Radar
@@ -78,13 +80,21 @@ async function readSecretInput() {
 }
 async function main() {
   check(Number(process.versions.node.split('.')[0]) === 24, 'node_version_required', 'Use Node.js 24.x (built-in SQLite required).');
-  const { values: opts, positionals: args } = parseArgs({ allowPositionals: true, options: {
-    'share-query':{type:'boolean'},kwh:{type:'string'},lat:{type:'string'},lon:{type:'string'},destination:{type:'string'},index:{type:'string'},'place-id':{type:'string'},'vm-signing':{type:'boolean'}, from:{type:'string'}, to:{type:'string'}, vehicles: {type:'string'}, 'read-minutes': {type:'string'}, 'sync-minutes': {type:'string'},
+  const { values: opts, positionals: args, tokens } = parseArgs({ tokens:true, allowPositionals: true, options: {
+    'share-query':{type:'boolean'},kwh:{type:'string'},lat:{type:'string'},lon:{type:'string'},destination:{type:'string',multiple:true},index:{type:'string'},'place-id':{type:'string'},'vm-signing':{type:'boolean'}, from:{type:'string'}, to:{type:'string'}, vehicles: {type:'string'}, 'read-minutes': {type:'string'}, 'sync-minutes': {type:'string'},
     demo: { type: 'boolean', default: false }, 'data-dir': { type: 'string' }, refresh: { type: 'boolean', default: false }, vehicle: { type: 'string' }, limit: { type: 'string' }, command: { type: 'string' }, value:{type:'string'}, key: { type: 'string' }, confirm: { type: 'string' }, 'user-confirmed': { type: 'boolean', default: false }, out: { type: 'string' }, days: { type: 'string' }, help: { type: 'boolean', short: 'h' }
   } });
+  for(const name of ['lat','lon','place-id'])check(tokens.filter(t=>t.kind==='option' && t.name===name).length<=1,'use_route_plan_for_multiple_stops');
   const action = args[0];
   const radar=action==='route' && args[1]==='radar';
-  check(!opts['share-query'] || radar,'unexpected_share_query');
+  const plan=action==='route' && args[1]==='plan';
+  const radarAll=action==='route' && args[1]==='radar-all';
+  if(!plan && opts.destination){
+    check(opts.destination.length===1,'use_route_plan_for_multiple_stops');
+    opts.destination=opts.destination[0];
+  }
+  if(plan || radarAll)check(args.length===2 && opts.index===undefined && (!radarAll || !opts.destination),'unexpected_route_arguments');
+  check(!opts['share-query'] || radar || radarAll,'unexpected_share_query');
   check(opts.kwh===undefined || (action==='capacity' && args[1]==='init' && /^\d+(?:\.\d{1,2})?$/.test(opts.kwh)),'invalid_usable_kwh');
   check(!opts['vm-signing'] || (action==='vault' && args[1]==='init'),'invalid_vault_option');
   check(opts.value===undefined || (action==='command' && ['request','run'].includes(args[1]) && /^[0-9]+(?:\.[0-9]+)?$/.test(opts.value)), 'invalid_command_value');
@@ -95,7 +105,7 @@ async function main() {
   }
   check((opts['place-id']===undefined && opts.lat===undefined) || (radar && opts['place-id']===undefined) || (action==='route' && ['add','resolve'].includes(args[1])) ||
     (action==='command' && ['request','run'].includes(args[1]) && opts.command==='navigate' && opts.destination!==undefined),'unexpected_place_id');
-  check(opts.destination===undefined || action==='route' || (action==='command' && ['request','run'].includes(args[1]) && opts.command==='navigate'),'unexpected_destination');
+  check(opts.destination===undefined || (action==='route' && ['plan','add','resolve','radar','search'].includes(args[1])) || (action==='command' && ['request','run'].includes(args[1]) && opts.command==='navigate'),'unexpected_destination');
   if (!action || action === 'help' || opts.help) { process.stdout.write(help); return; }
   const print = data => process.stdout.write(JSON.stringify(data, null, 2) + '\n');
   if (action === 'keygen') { check(!process.env.NVA_MUSE_DATA_ROOT && process.stdout.isTTY,'use_host_vault'); process.stdout.write(randomBytes(32).toString('base64') + '\n'); return; }
@@ -191,7 +201,8 @@ async function main() {
         print({ deleted: result.changes }); break;
       }
       case 'route':
-        if(radar) { check(!opts.demo,'live_only'); print(await radarPlaces(opts)); }
+        if(radarAll) { check(!opts.demo,'live_only'); print(await resolveRoute(agent,opts)); }
+        else if(radar) { check(!opts.demo,'live_only'); print(await radarPlaces(opts)); }
         else if(args[1]==='search') { check(!opts.demo,'live_only'); print(await places(opts.destination,process.env.NVA_GOOGLE_PLACES_KEY)); }
         else if(args[1]==='run') await withBudget(()=>draft(agent,'run',opts));
         else print(draft(agent,args[1],opts));

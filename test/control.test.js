@@ -8,7 +8,7 @@ import {Store} from '../lib/store.js';
 import {Agent} from '../lib/agent.js';
 import {Fleet,DemoFleet} from '../lib/fleet.js';
 import {controlArgs} from '../lib/commands.js';
-import {draft,places,radarPlaces} from '../lib/navigation.js';
+import {draft,places,radarPlaces,resolveRoute} from '../lib/navigation.js';
 import {catalog,validate} from '../lib/tools.js';
 
 const vehicle='car',vin='5YJ3E1EA7KF000001',car={id:vehicle,name:'Mock',vin};
@@ -168,35 +168,83 @@ test('place search distinguishes missing, unique and ambiguous matches without s
   assert.deepEqual(many.candidates.map(p=>p.label),['중앙역 · 안산시','중앙역 · 부산시']);
 });
 
-test('Muse coordinates work without a Google key and approval binds the exact ordered points',async t=>{
-  const {agent}=fixture(t);
-  draft(agent,'add',{vehicle,destination:'A'});
-  const single=draft(agent,'resolve',{vehicle,index:1,lat:37.55,lon:126.97});
-  assert.equal(single.needs_resolution,false);
+test('GPS remains single only and a multi-stop draft blocks stale single commands',async t=>{
+  const {agent,calls}=fixture(t);
+  draft(agent,'add',{vehicle,destination:'A',lat:37.55,lon:126.97});
   const r=draft(agent,'request',{vehicle,key:'gps'});
-  assert.deepEqual(controlArgs('navigate',undefined,r.stops).points,[{lat:37.55,lon:126.97,order:1}]);
-  draft(agent,'add',{vehicle,destination:'B',lat:0,lon:-70});
-  assert.throws(()=>draft(agent,'request',{vehicle,key:'gps'}),{code:'idempotency_conflict'});
-  const route=draft(agent,'request',{vehicle,key:'gps2'});
+  assert.deepEqual(controlArgs('navigate',undefined,r.stops).body,{lat:37.55,lon:126.97,order:1});
+  const route=draft(agent,'add',{vehicle,destination:'B',lat:0,lon:-70});
+  assert.equal(route.needs_resolution,true);
+  assert.throws(()=>draft(agent,'request',{vehicle,key:'gps2'}),{code:'multi_stop_requires_google_place_ids'});
   const schema=catalog({}).find(t=>t.name==='request_command').inputSchema;
-  validate(schema,{vehicle_id:vehicle,command:'navigate',idempotency_key:'gps2',stops:route.stops});
-  for(const s of [{lat:90.1,lon:0},{lat:0,lon:181},{lat:NaN,lon:1},{lat:0},{lat:0,lon:1,place_id:'placeA'},{place_id:'placeB'}]){
-    assert.throws(()=>controlArgs('navigate',undefined,[...r.stops,{label:'B',...s}]));
+  assert.throws(()=>validate(schema,{vehicle_id:vehicle,command:'navigate',idempotency_key:'gps2',stops:route.stops}),{code:'invalid_navigation_stops'});
+  for(const s of [{lat:90.1,lon:0},{lat:0,lon:181},{lat:NaN,lon:1},{lat:0},{lat:0,lon:1,place_id:'placeA'}]){
+    assert.throws(()=>controlArgs('navigate',undefined,[{label:'B',...s}]));
   }
-  assert.equal((await execute(agent,route)).status,'completed');
+  await assert.rejects(execute(agent,r),{code:'send_complete_draft_only'});
+  assert.equal(calls.length,0);
 });
 
-test('GPS orders commands and stops on first unconfirmed response without text fallback',async()=>{
+test('one ordered Tesla POST and no fallback on rejection',async()=>{
   const sent=[],auth={accessToken:async()=>'test',config:()=>({audience:'https://mock.invalid'})};
   const fleet=new Fleet({auth,env:{NVA_ENABLE_COMMANDS:'1'},fetchImpl:async(url,o)=>{
-    assert.ok(url.endsWith('/command/navigation_gps_request'));
-    sent.push(JSON.parse(o.body));
-    return Response.json({response:{result:sent.length!==2}});
+    sent.push([url.split('/').at(-1),JSON.parse(o.body)]);
+    return Response.json({response:{result:sent.length!==3}});
   }});
-  const stops=[1,2,3].map(n=>({label:'point'+n,lat:n,lon:-n}));
-  await assert.rejects(fleet.command(car,'navigate',undefined,'fleet_api',Infinity,stops),{code:'command_result_unknown'});
-  assert.deepEqual(sent,[{lat:1,lon:-1,order:1},{lat:2,lon:-2,order:2}]);
-  assert.equal((await fleet.command(car,'navigate',undefined,'fleet_api',Infinity,stops.slice(0,1))).accepted_stops,1);
+  const send=stops=>fleet.command(car,'navigate',undefined,'fleet_api',Infinity,stops);
+  const gps=[1,2].map(n=>({label:'point'+n,lat:n,lon:-n}));
+  await assert.rejects(send(gps),{code:'multi_stop_requires_google_place_ids'});
+  assert.equal((await send(gps.slice(0,1))).accepted_stops,1);
+  const ids=['A','C','B'].map(label=>({label,place_id:'place'+label}));
+  assert.equal((await send(ids)).accepted_stops,3);
+  await assert.rejects(send(ids),{code:'command_result_unknown'});
+  const bundled=['navigation_waypoints_request',{waypoints:'refId:placeA,refId:placeC,refId:placeB'}];
+  assert.deepEqual(sent,[['navigation_gps_request',{lat:1,lon:-1,order:1}],bundled,bundled]);
+});
+
+test('plan and private Radar lookups preserve order and prevent split sends',async t=>{
+  const {agent,calls}=fixture(t);
+  const opts={vehicle,'share-query':true},queries=[];
+  const lookup=async(url,o)=>{
+    const q=JSON.parse(o.body);
+    queries.push(q);
+    return Response.json({match_status:'review_candidate',place_id:'place'+q.query});
+  };
+  const plan=()=>draft(agent,'plan',{vehicle,destination:['A','C','B']});
+  plan();
+  assert.throws(plan,{code:'existing_draft_review_or_clear'});
+  await assert.rejects(resolveRoute(agent,{vehicle},lookup),{code:'radar_query_consent_required'});
+  draft(agent,'resolve',{vehicle,index:2,lat:37,lon:127});
+  const r=await resolveRoute(agent,opts,lookup);
+  assert.deepEqual(queries,[{query:'A'},{query:'C',lat:37,lon:127},{query:'B'}]);
+  assert.equal(r.ready,true);
+  assert.equal(r.destination.place_id,'placeB');
+  for(const stops of [r.stops.slice(0,1),r.stops.toReversed()]){
+    assert.throws(()=>agent.request({vehicle_id:vehicle,command:'navigate',idempotency_key:'split',stops}),{code:'send_complete_draft_only'});
+  }
+  assert.equal(calls.length,0);
+  for(let i=0;i<2;i++)await draft(agent,'run',{vehicle,key:'all'});
+  assert.equal(calls.length,1);
+  assert.deepEqual(calls[0].at(-1),r.stops);
+});
+
+test('failed or stale Radar lookups cannot partially commit or send',async t=>{
+  const {agent,calls}=fixture(t);
+  const opts={vehicle,'share-query':true};
+  const original=draft(agent,'plan',{vehicle,destination:['A','B']});
+  let i=0;
+  const match=()=>Response.json({match_status:'review_candidate',place_id:'placeA'});
+  const r=await resolveRoute(agent,opts,async()=>i++?Response.json({match_status:'ambiguous'}):match());
+  assert.equal(r.ready,false);
+  assert.equal(r.index,2);
+  await assert.rejects(resolveRoute(agent,opts,async()=>new Response(null,{status:429})),{code:'radar_rate_limited'});
+  assert.deepEqual(draft(agent,'show',{vehicle}),original);
+  await assert.rejects(resolveRoute(agent,opts,async()=>{
+    draft(agent,'add',{vehicle,destination:'C'});
+    return match();
+  }),{code:'route_changed_or_expired'});
+  assert.equal(draft(agent,'show',{vehicle}).destination.label,'C');
+  assert.equal(calls.length,0);
 });
 
 test('direct user commands run once and all four opening commands wait for fresh confirmation',async t=>{

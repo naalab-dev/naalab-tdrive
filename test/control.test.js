@@ -8,7 +8,7 @@ import {Store} from '../lib/store.js';
 import {Agent} from '../lib/agent.js';
 import {Fleet,DemoFleet} from '../lib/fleet.js';
 import {controlArgs} from '../lib/commands.js';
-import {draft,places,radarPlaces,resolveRoute} from '../lib/navigation.js';
+import {draft,places,radarPlaces,radarConsent,resolveRoute} from '../lib/navigation.js';
 import {catalog,validate} from '../lib/tools.js';
 
 const vehicle='car',vin='5YJ3E1EA7KF000001',car={id:vehicle,name:'Mock',vin};
@@ -307,4 +307,35 @@ test('Radar failures never select a place or switch providers',async()=>{
   }
   for(const status of [429,503])await assert.rejects(radarPlaces(opt,async()=>new Response(null,{status})),/radar_/);
   await assert.rejects(radarPlaces(opt,async()=>Response.json({match_status:'review_candidate',place_id:'x,y'})),/invalid_place_id/);
+});
+
+test('Radar distinguishes HTTP and transport errors without disclosing raw errors',async()=>{
+  const opts={destination:'Station','share-query':true};
+  for(const [code,reply] of [
+    ['radar_http_502',()=>new Response('private',{status:502})],
+    ['invalid_radar_response',()=>new Response('private')],
+    ['radar_timeout',()=>{throw new DOMException('private','TimeoutError')}],
+    ['radar_dns_failed',()=>{throw new Error('private',{cause:{code:'ENOTFOUND'}})}],
+    ['radar_connection_failed',()=>{throw new Error('private')}]
+  ])await assert.rejects(radarPlaces(opts,reply),{code,message:code});
+});
+
+test('saved Radar permission spans drafts and revocation stops remaining lookups',async t=>{
+  const {agent,store,calls}=fixture(t,true);
+  const plan=()=>draft(agent,'plan',{vehicle,destination:['A','B']});
+  plan();
+  radarConsent(store,'allow',true);
+  const match=async()=>Response.json({match_status:'review_candidate',place_id:'placeA'});
+  assert.equal((await resolveRoute(agent,{vehicle},match)).ready,true);
+  draft(agent,'clear',{vehicle});
+  const original=plan();
+  let n=0;
+  await assert.rejects(resolveRoute(agent,{vehicle},async()=>{
+    n++;
+    radarConsent(store,'revoke');
+    return match();
+  }),{code:'radar_query_consent_required'});
+  assert.equal(n,1);
+  assert.deepEqual(draft(agent,'show',{vehicle}),original);
+  assert.equal(calls.length,0);
 });

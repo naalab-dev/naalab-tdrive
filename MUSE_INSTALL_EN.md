@@ -1,4 +1,4 @@
-# naalab-tdrive 0.6.17 · Muse VM installation
+# naalab-tdrive 0.6.18 · Muse VM installation
 
 **Muse installation requires personal Cloudflare Pages and D1.** Do not offer a standalone install. If disconnected, guide the owner through OAuth and pause. Demo checks and ZIP preparation are preliminary. Phone pairing, history sync, dashboard and CSV, D1 summaries, spec editing and Radar participation require the personal site.
 
@@ -241,7 +241,7 @@ Pages follows the browser preference for Korean or English and falls back to Eng
 
 ### Personal D1 summaries
 
-1. Complete Tesla pairing or update both the VM and existing Pages deployment to 0.6.17. Summaries are available for all connected vehicles without a per-vehicle setup step. Earlier per-vehicle permissions no longer apply. Dashboard access and CSV exports still require login.
+1. Complete Tesla pairing or update both the VM and existing Pages deployment to 0.6.18. Summaries are available for all connected vehicles without a per-vehicle setup step. Earlier per-vehicle permissions no longer apply. Dashboard access and CSV exports still require login.
 2. Ask Muse to summarize this month for a named vehicle. Resolve the vehicle from cache and run `sh "$NVA_CLI" live summary --vehicle VEHICLE_ID`. Optionally add `--from 2026-01-01 --to 2026-01-31`. Dates are inclusive in Korea time, up to 366 days. The default range is month to date.
 3. Report sample count, first and last observation times, odometer difference, first, last, minimum and maximum battery levels and charging observations. Do not infer the number of charging sessions from observations. Missing values mean insufficient data. This request returns no locations, VINs or raw records and makes no Tesla API calls.
 
@@ -255,7 +255,7 @@ On the dashboard choose History retention and select 1년 (one year), 5년 (five
 
 ### Vehicle specifications and sync
 
-1. Update both VM and personal Pages to 0.6.17. The existing personal D1 creates `vehicle_specs` automatically. Preserve credentials, records, capacity and consent. If the specs acknowledgment is missing, check the Pages version and keep the queue.
+1. Update both VM and personal Pages to 0.6.18. The existing personal D1 creates `vehicle_specs` automatically. Preserve credentials, records, capacity and consent. If the specs acknowledgment is missing, check the Pages version and keep the queue.
 2. The next authorized online read includes `vehicle_config` in the existing `vehicle_data` request. No extra Tesla call or wake. Read available model, trim, color and wheels. Decode year, factory and fallback model locally from the VIN. Use a single year field for model or production year. Missing fields and offline reads preserve prior values. Changed specifications alone trigger a queued record.
 3. Open **Vehicle specifications** for the selected vehicle. Owner edits override detected values until cleared and saved. Enter two-letter codes for the original sales market and operating country separately. Never infer either from factory or location. History retention does not expire settings or original capacity.
 4. After verification or on the next user conversation following the first sync, read `specs` with `live capacity status --vehicle ID`. For empty capacity use the year, model, trim and sales market from `capacity_lookup` below. If null, resolve missing details only. Prefer D1 edits over VM-only `detected_specs`. Never overwrite a saved baseline.
@@ -284,7 +284,7 @@ Use `command run --vehicle ID --command NAME --key KEY` only for the owner's cur
 
 - **Separate confirmation** applies to door unlock (`door_unlock`), rear trunk open (`trunk_open`), front trunk open (`frunk_open`) and window vent (`window_vent`). Vent opens the windows slightly. Clarify ambiguous HVAC requests. For pending requests with `requires_confirmation: true`, show the vehicle, VIN suffix, exact action and five-minute expiry. Wait for separate approval before `command execute REQUEST_ID --confirm CONFIRMATION --user-confirmed`.
 - **Direct** commands are lock, climate start/stop, temperature, charging start/stop, charge limit and navigation. Use `command request` for previews only. When MCP execution is explicitly enabled use `run_command`. Never resend or retry uncertain results.
-- For two or more stops, collect the entire trip in order with `route plan` or across messages with `route add`. With trip-specific consent to share search terms and optional stop pins with Radar and Google, use `route radar-all --share-query` (single stop only: `route radar`). This consent is separate from statistics. Resolve every Google place ID before sending one complete `route run`. Never split the trip into individual sends. Stop on ambiguity or failure. GPS is single-stop only by explicit request. No automatic paid search, retry or fallback. Acceptance does not verify guidance or edit an active route.
+- For two or more stops, collect the entire trip in order with `route plan` or across messages with `route add`. Check `route consent status`. If allowed, search without asking again. Otherwise ask before sharing search terms and optional stop pins with Radar and Google for this and future trips. Only on explicit ongoing permission save `route consent allow --user-confirmed`. Use `route consent revoke` on withdrawal. Use `route radar-all` or `route radar` for one stop. Use `--share-query` only for explicit one-time permission. Statistics and vehicle commands remain separate. Resolve every Google place ID before sending one complete `route run`. Never split the trip into individual sends. Stop on ambiguity or failure. GPS is single-stop only by explicit request. No automatic paid search, retry or fallback. Acceptance does not verify guidance or edit an active route.
 
 Prefix all examples with `sh "$NVA_CLI" live`. Replace placeholders, keep a stable KEY per request and pass user text as separate arguments.
 
@@ -298,18 +298,18 @@ Keep spoken order. “Seoul Station”, “then Daejeon Station”, “finish at
 
 **Radar lookup and routing**
 
-1. Resolve branches and addresses with the owner first. Ask once for the trip before sharing search phrases and optional stop pins with Radar and Google. Use `--share-query` only within that consent. Exclude vehicle location, identifiers and personal notes. No personal Google key or statistics enrollment is needed.
+1. Resolve branches and addresses with the owner first. Run `sh "$NVA_CLI" live route consent status`. If `allowed: true`, search without asking again. Default off. Before first lookup ask whether Radar and Google may receive search phrases and optional stop pins for this and future trips across all vehicles on this VM until revoked. Only on explicit ongoing consent run `sh "$NVA_CLI" live route consent allow --user-confirmed`. This survives updates using the same data directory. Never upgrade past one-time permissions. On withdrawal immediately run `sh "$NVA_CLI" live route consent revoke`. For explicit one-time permission only, append `--share-query` to that lookup without saving. Stop on refusal or status errors. Exclude vehicle location, identifiers and personal notes. No personal Google key or statistics enrollment is needed.
 2. For multiple stops, collect the entire trip first. Replace the example with verified places and addresses. The first two are waypoints and the last is the destination. Continue an existing draft unless the owner wants a new route. Only then use `route clear`.
 
 ```sh
 sh "$NVA_CLI" live route show --vehicle "$ID"
 # Empty draft only
 sh "$NVA_CLI" live route plan --vehicle "$ID" --destination "서울역" --destination "대전역" --destination "부산역"
-# Only with consent for the whole trip
-sh "$NVA_CLI" live route radar-all --vehicle "$ID" --share-query
+# With saved search consent
+sh "$NVA_CLI" live route radar-all --vehicle "$ID"
 ```
 
-3. Across turns collect stops with `route add` and wait until the route is complete. Insert before an existing destination with `--index N`. Radar makes one lookup per unresolved stop. Approved pins only narrow the search. Check for `ready: true` and `review_route`. Radar returns IDs without names or addresses. A unique ID alone does not verify a location. For `ambiguous` or `no_match`, clarify the indicated stop, use `route radar --destination "Place and full address" --share-query` within consent and apply the verified result with `route resolve` below. Keep the draft and stop on errors or rate limits.
+3. Across turns collect stops with `route add` and wait until the route is complete. Insert before an existing destination with `--index N`. Radar makes one lookup per unresolved stop. Approved pins only narrow the search. Check for `ready: true` and `review_route`. Radar returns IDs without names or addresses. A unique ID alone does not verify a location. For `ambiguous` or `no_match`, clarify the indicated stop, use `route radar --destination "Place and full address"` within consent and apply the verified result with `route resolve` below. Keep the draft and stop on errors or rate limits.
 4. Review the vehicle, order, waypoints, destination, addresses and expiry with `route show`. Only after all IDs are verified and the owner currently instructs a send, execute once with a stable key. Never loop over `command run`. Authorized MCP hosts must likewise pass the full ordered `stops` array to one `run_command`.
 
 ```sh
@@ -377,7 +377,7 @@ Personal Pages shows the selected vehicle’s latest synced reading and appends 
 
 ## Optional Radar sharing and comparison
 
-1. Verify both the VM and personal Pages update to 0.6.17. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
+1. Verify both the VM and personal Pages update to 0.6.18. Never deploy Radar from Muse or bind personal D1 to it. Existing local participation never enables sharing.
 2. The owner chooses a vehicle and opts in to Community statistics. Wait for ID sync or request the signed statistics sync described above and reopen Pages.
 3. Under Share statistics with Radar, the owner selects model, model year and country code, checks the separate consent and starts sharing. Never consent for the owner. All personal features remain available if declined.
 4. Personal Pages sends the random ID, model, year, country, firmware and FSD version to [Radar](https://naalab-radar.pages.dev) on activation and history uploads, using a separate random credential. No VIN, names, location, trip or charge data or Tesla credentials are sent. Radar keeps hashed identifiers and credentials, latest report, receipt and observed upgrade time. Resend pending reports from Pages. No extra Tesla call is needed.

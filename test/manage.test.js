@@ -179,11 +179,12 @@ test('finish a pending update through a CONNECT proxy without weakening HTTPS or
   const {domain}=old.cloudflare;
   const key=join(root,'fixture.key'),cert=join(root,'fixture.pem');
   execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN='+domain,
-    '-addext','subjectAltName=DNS:'+domain,'-keyout',key,'-out',cert],{stdio:'ignore'});
+    '-addext','subjectAltName=DNS:'+domain+',DNS:naalab-radar.pages.dev','-keyout',key,'-out',cert],{stdio:'ignore'});
   const resource='/.well-known/appspecific/com.tesla.3p.public-key.pem';
   const pem=readFileSync(join(old.upload_directory,resource));
   const paths=[];
   const origin=secureServer({key:readFileSync(key),cert:readFileSync(cert)},(req,res)=>{
+    if(req.url==='/api/places')return res.end(JSON.stringify({match_status:'review_candidate',place_id:'placeA'}));
     paths.push(req.url);
     res.setHeader('X-NAALab-Release','0.6.15');
     res.end(req.url===resource?pem:'<form action="/login"><input type="password"></form>');
@@ -192,7 +193,7 @@ test('finish a pending update through a CONNECT proxy without weakening HTTPS or
   const tunnels=[];
   proxy.on('connect',(req,socket)=>{
     tunnels.push(req.url);
-    if(req.url!==domain+':443')return socket.destroy();
+    if(req.url!==domain+':443' && req.url!=='naalab-radar.pages.dev:443')return socket.destroy();
     socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
     origin.emit('connection',socket);
   });
@@ -221,4 +222,18 @@ test('finish a pending update through a CONNECT proxy without weakening HTTPS or
   assert.equal(JSON.parse(direct.stdout).login_verified,true);
   assert.deepEqual(paths,[resource,'/dashboard',resource,'/dashboard']);
   assert.ok(tunnels.every(v=>v===domain+':443'));
+  const radarEnv={...extra,NVA_MUSE_DATA_ROOT:data};
+  const lookup=await call([launcher,'live','route','radar','--destination','Station','--share-query'],radarEnv);
+  assert.equal(JSON.parse(lookup.stdout).place_id,'placeA');
+  assert.equal(tunnels.at(-1),'naalab-radar.pages.dev:443');
+  const route=async(...args)=>JSON.parse((await call([launcher,'live','route',...args],radarEnv)).stdout);
+  assert.deepEqual(await route('consent','status'),{allowed:false});
+  await assert.rejects(route('consent','allow'),/radar_persistent_consent_required/);
+  await route('consent','allow','--user-confirmed');
+  assert.deepEqual(await route('consent','status'),{allowed:true});
+  assert.equal((await route('radar','--destination','Another')).place_id,'placeA');
+  await route('consent','revoke');
+  const before=tunnels.length;
+  await assert.rejects(route('radar','--destination','Private'),/radar_query_consent_required/);
+  assert.equal(tunnels.length,before);
 });

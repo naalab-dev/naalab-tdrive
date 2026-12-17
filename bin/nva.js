@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {draft,places,radarPlaces,resolveRoute} from '../lib/navigation.js';
+import {draft,places,radarPlaces,radarConsent,resolveRoute} from '../lib/navigation.js';
 import { liveVaultKey, vaultStatus } from '../lib/vault.js';
 import { changeBudget, notifyBudget } from '../lib/budget.js';
 import { budgetStatus } from '../lib/usage.js';
@@ -16,7 +16,7 @@ import { Agent } from '../lib/agent.js';
 import { createDispatcher, runStdio } from '../lib/mcp.js';
 import { catalog } from '../lib/tools.js';
 import { check, failure, AgentError, limitValue } from '../lib/common.js';
-const help = `naalab-tdrive 0.6.17 — Node.js 24, no npm dependencies, one user per VM
+const help = `naalab-tdrive 0.6.18 — Node.js 24, no npm dependencies, one user per VM
 
 node bin/nva.js [--demo] [--data-dir PATH] COMMAND
 
@@ -49,10 +49,12 @@ auth complete                  Read full callback URL from secret stdin
 auth status                    Token presence/expiration only
 auth logout                    Delete local tokens and cancel pending requests
 route plan --vehicle ID --destination VIA --destination END  Start an ordered 2-20 stop draft
-route radar-all --vehicle ID --share-query  Resolve draft IDs without sending to Tesla
+route consent status|revoke     Check or revoke saved Radar search permission
+route consent allow --user-confirmed  Save only after explicit ongoing permission
+route radar-all --vehicle ID [--share-query]  Resolve draft IDs without sending to Tesla
 route add --vehicle ID --destination TEXT [--place-id ID | --lat LAT --lon LON] [--index N]
 route show|clear|remove|resolve --vehicle ID [--index N] [--place-id ID | --lat LAT --lon LON]
-route radar --destination TEXT [--lat LAT --lon LON] --share-query  Look up one Google ID via Radar
+route radar --destination TEXT [--lat LAT --lon LON] [--share-query]  Look up one Google ID via Radar
 route search --destination TEXT  Optional host-configured Google Places
 route run --vehicle ID --key KEY        Send the resolved route now
 route request --vehicle ID --key KEY    Freeze draft for owner confirmation
@@ -201,8 +203,13 @@ async function main() {
         print({ deleted: result.changes }); break;
       }
       case 'route':
-        if(radarAll) { check(!opts.demo,'live_only'); print(await resolveRoute(agent,opts)); }
-        else if(radar) { check(!opts.demo,'live_only'); print(await radarPlaces(opts)); }
+        if(args[1]==='consent'){
+          check(!opts.demo,'live_only');
+          check(args.length===3 && opts.vehicle===undefined && opts.index===undefined,'invalid_radar_consent_action');
+          print(radarConsent(store,args[2],opts['user-confirmed']));
+        }
+        else if(radarAll) { check(!opts.demo,'live_only'); print(await resolveRoute(agent,opts)); }
+        else if(radar) { check(!opts.demo,'live_only'); print(await radarPlaces(opts,fetch,store)); }
         else if(args[1]==='search') { check(!opts.demo,'live_only'); print(await places(opts.destination,process.env.NVA_GOOGLE_PLACES_KEY)); }
         else if(args[1]==='run') await withBudget(()=>draft(agent,'run',opts));
         else print(draft(agent,args[1],opts));

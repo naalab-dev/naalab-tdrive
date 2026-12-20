@@ -299,3 +299,103 @@ test('specs share the live read, survive partial and cached updates, and queue o
   assert.deepEqual((await read()).detected_specs,changed.detected_specs);
   assert.equal(calls,4);
 });
+
+function tokenFixture(t,exchange){
+  const f=fixture(t,{demo:false});
+  const refreshes=[];
+  const auth=new Auth(f.store,credentials(),async(url,opts)=>{
+    refreshes.push(Object.fromEntries(opts.body));
+    return exchange?exchange():Response.json({access_token:'renewed',refresh_token:'rotated',expires_in:3600});
+  });
+  f.store.setSecret('tokens',{access_token:'original',refresh_token:'refresh',binding:auth.binding(),expires_at:f.store.now()+3600000});
+  return {...f,auth,refreshes};
+}
+
+test('early 401 rotates once, repeats the identical GET and reuses the new access token',async t=>{
+  const {auth,store,refreshes}=tokenFixture(t);
+  const seen=[];
+  const fleet=new Fleet({auth,fetchImpl:async(url,opts)=>{
+    seen.push([url,opts.headers.authorization]);
+    return seen.length===1?new Response(null,{status:401}):Response.json({response:[]});
+  }});
+  await fleet.vehicles();
+  await fleet.vehicles();
+  assert.deepEqual(refreshes,[{grant_type:'refresh_token',client_id:'client-test',refresh_token:'refresh'}]);
+  assert.deepEqual(seen.map(x=>x[1]),['Bearer original','Bearer renewed','Bearer renewed']);
+  assert.equal(new Set(seen.map(x=>x[0])).size,1);
+  assert.equal(store.getSecret('tokens').refresh_token,'rotated');
+  assert.equal(store.db.prepare("SELECT total FROM api_counts WHERE category='list'").get().total,3);
+});
+
+test('read-only fleet_status can recover from a 401 without resending any vehicle command',async t=>{
+  const {auth,refreshes}=tokenFixture(t);
+  const vin='5YJ3E1EA7KF000001',seen=[];
+  const fleet=new Fleet({auth,env:{NVA_ENABLE_COMMANDS:'1'},fetchImpl:async(url,opts)=>{
+    seen.push([url,opts.body,opts.headers.Authorization]);
+    if(seen.length===2)return Response.json({response:{vehicle_info:{[vin]:{vehicle_command_protocol_required:false}}}});
+    return new Response(null,{status:401});
+  }});
+  assert.equal((await fleet.capability({vin})).method,'fleet_api');
+  assert.deepEqual(seen[0].slice(0,2),seen[1].slice(0,2));
+  assert.equal(seen[1][2],'Bearer renewed');
+  await assert.rejects(fleet.command({vin},'door_lock',undefined,'fleet_api'),{code:'command_result_unknown'});
+  assert.equal(seen.length,3);
+  assert.equal(refreshes.length,1);
+});
+
+test('second 401, forbidden, throttling, refresh rejection and network errors stop without loops',async t=>{
+  for(const status of [401,403,429,500,0]){
+    const {auth,refreshes}=tokenFixture(t);
+    let count=0;
+    const fleet=new Fleet({auth,fetchImpl:async()=>{
+      count++;
+      if(!status)throw Error('offline');
+      return new Response(null,{status});
+    }});
+    await assert.rejects(fleet.vehicles(),{code:({401:'login_required',403:'fleet_request_failed',429:'rate_limited',500:'fleet_request_failed',0:'fleet_network_error'})[status]});
+    assert.equal(count,status===401?2:1);
+    assert.equal(refreshes.length,status===401?1:0);
+  }
+  const {auth,refreshes}=tokenFixture(t,()=>Response.json({error:'invalid_grant',details:'private'},{status:400}));
+  let calls=0;
+  const fleet=new Fleet({auth,fetchImpl:async()=>{calls++;return new Response(null,{status:401});}});
+  await assert.rejects(fleet.vehicles(),e=>e.code==='login_required'&&!e.message.includes('private'));
+  assert.equal(calls,1);
+  assert.equal(refreshes.length,1);
+});
+
+test('delayed 401 can reuse a peer refresh but cannot cross a new sign-in',async t=>{
+  const {auth,refreshes,store}=tokenFixture(t);
+  const session=auth.session();
+  await auth.accessToken('original',session);
+  assert.equal(await auth.accessToken('original',session),'renewed');
+  assert.equal(refreshes.length,1);
+  store.setSecret('tokens',{binding:auth.binding(),access_token:'other',expires_at:store.now()+3600000});
+  await assert.rejects(auth.accessToken('renewed',session),{code:'login_required'});
+});
+
+test('GPS refreshes between pins without replaying an accepted point',async t=>{
+  const {auth,refreshes,advance}=tokenFixture(t);
+  const seen=[];
+  const fleet=new Fleet({auth,env:{NVA_ENABLE_COMMANDS:'1'},fetchImpl:async(url,opts)=>{
+    seen.push([JSON.parse(opts.body).order,opts.headers.Authorization]);
+    advance(3550000);
+    return Response.json({response:{result:true}});
+  }});
+  const stops=[1,2].map(n=>({label:'stop'+n,lat:n,lon:n}));
+  await fleet.command({vin:'5YJ3E1EA7KF000001'},'navigate',undefined,'fleet_api',Infinity,stops);
+  assert.deepEqual(seen,[[0,'Bearer original'],[2,'Bearer renewed']]);
+  assert.equal(refreshes.length,1);
+});
+
+test('a 401 that consumes the remaining read budget cannot trigger another call',async t=>{
+  const {auth,store,refreshes}=tokenFixture(t);
+  const {countUsage}=await import('../lib/usage.js');
+  countUsage(store,'list');
+  store.db.exec("UPDATE api_counts SET total=4999 WHERE category='list'");
+  let calls=0;
+  const fleet=new Fleet({auth,fetchImpl:async()=>{calls++;return new Response(null,{status:401});}});
+  await assert.rejects(fleet.vehicles(),{code:'monthly_limit_paused'});
+  assert.equal(calls,1);
+  assert.equal(refreshes.length,0);
+});
